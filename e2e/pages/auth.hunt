@@ -1,0 +1,16 @@
+@page: Auth
+@expect: 'З поверненням'
+@context: Екран входу й реєстрації; вхід і вихід з облікового запису.
+@export: SignIn, SignOut
+
+STEP SignIn:
+    VERIFY that 'З поверненням' is present
+    FILL 'Логін' field with '{user}'
+    FILL 'Пароль' field with '{password}'
+    CLICK the 'Увійти' button
+    VERIFY that 'Стрічка' is present
+
+STEP SignOut:
+    CLICK the 'Мій обліковий запис' button
+    CLICK the 'Вийти' button
+    VERIFY that 'З поверненням' is present

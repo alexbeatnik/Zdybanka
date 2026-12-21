@@ -1,0 +1,47 @@
+@title: chat_media
+@context: Олена надсилає Тарасові аудіо й відео з пристрою через меню «Прикріпити», Тарас бачить їх у розмові. Файли генерує e2e/run.mjs.
+@tags: regression, chat
+@import: * from '../lib/env.hunt'
+
+STEP 1: Олена відкриває розмову з Тарасом
+    NAVIGATE to '{site}/#/chat'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/chat'
+    CLICK the 'Тарас Шевчук' link
+    VERIFY that 'Дякую! Те, що зі світанком' is present
+
+STEP 2: Аудіо з пристрою
+    CLICK the 'Прикріпити файл' button
+    VERIFY that 'Аудіо з пристрою' is present
+    UPLOAD '{fixtures}/Manul - Тестова мелодія.wav' to 'Аудіо з пристрою'
+    VERIFY that 'Manul – Тестова мелодія' is present
+    CLICK the 'Надіслати' button
+    VERIFY that 'Manul – Тестова мелодія' is present
+
+STEP 3: Відео з пристрою з підписом
+    CLICK the 'Прикріпити файл' button
+    UPLOAD '{fixtures}/Manul - Кліп.mp4' to 'Відео з пристрою'
+    FILL 'Повідомлення' field with 'Кліп від Manul'
+    CLICK the 'Надіслати' button
+    VERIFY that 'Кліп від Manul' is present
+    USE Auth.SignOut
+
+STEP 4: Тарас отримує обидва
+    SET {user} = taras
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/chat'
+    CLICK the 'Олена Коваль' link
+    VERIFY that 'Кліп від Manul' is present
+    VERIFY that 'Manul – Тестова мелодія' is present
+
+STEP 5: Вкладення за типом і вибір фону
+    CLICK the 'Спільні вкладення' button
+    CLICK the 'Аудіо' button NEAR 'Фото'
+    VERIFY that 'Manul – Тестова мелодія' is present NEAR 'Спільні вкладення'
+    CLICK the 'Закрити' button NEAR 'Спільні вкладення'
+    CLICK the 'Фон розмови' button
+    CLICK the 'Карпати' button
+    CLICK the 'Зберегти' button NEAR 'Скасувати'
+    VERIFY that 'Однотонний' is NOT present
+
+DONE.

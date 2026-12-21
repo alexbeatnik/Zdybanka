@@ -1,0 +1,27 @@
+@title: my_devices
+@context: Олена бачить у «Поруч» свої пристрої: коли кожен приєднано й коли він востаннє був активний. Старий телефон, яким давно не користуються, вона прибирає, підтвердивши. Список пристроїв підмінено: справжній обмін між пристроями перевіряє server/test/p2p.test.js.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Мої пристрої в «Поруч»
+    MOCK GET '/api/p2p/nearby' with '{fixtures}/my_devices.json'
+    MOCK DELETE '/api/p2p/devices/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC' with '{fixtures}/ok.json'
+    NAVIGATE to '{site}/#/nearby'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/nearby'
+    VERIFY that 'Мої пристрої' is present
+    VERIFY that 'цей пристрій' is present
+    VERIFY that 'Телефон Олени' is present
+    VERIFY that 'Старий телефон' is present
+    VERIFY that 'востаннє активний' is present
+    VERIFY that 'Прибрати пристрій «Старий телефон»' is present
+    VERIFY that 'Прибрати пристрій «Ноутбук Олени»' is NOT present
+
+STEP 2: Прибрати старий телефон
+    CLICK the 'Прибрати пристрій «Старий телефон»' button
+    VERIFY that 'Прибрати «Старий телефон»?' is present
+    VERIFY that 'Усе, що вже опубліковано з нього, лишиться' is present
+    CLICK the 'Прибрати' button INSIDE 'Прибрати «Старий телефон»?'
+    VERIFY that 'Пристрій «Старий телефон» прибрано' is present
+
+DONE.

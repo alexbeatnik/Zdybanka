@@ -1,0 +1,27 @@
+@title: nas_direct
+@context: Диск NAS під’єднував Finder, а після перезавантаження його немає. Адміністратор (Олена) натискає «Підключати напряму»: Здибанка сама знаходить диск у мережі, раз питає логін і переводить усі папки цього диска. Відповіді про мережу й папки підмінено.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Папки на диску, якого зараз немає
+    MOCK GET '/api/admin/library' with '{fixtures}/direct_list.json'
+    MOCK GET '/api/admin/library/901/direct' with '{fixtures}/direct_found.json'
+    MOCK POST '/api/admin/library/901/direct' with '{fixtures}/direct_done.json'
+    NAVIGATE to '{site}/#/admin'
+    USE Auth.SignIn
+    VERIFY that 'Чи підключено диск' is present
+    VERIFY that 'Прибрати папку Пісні з NAS' is present
+
+STEP 2: Здибанка знаходить диск сама
+    CLICK the 'Підключати Кіно з NAS напряму' button
+    VERIFY that 'Знайшли його в мережі: Домашній NAS' is present
+    VERIFY that 'Разом перейдуть папки' is present
+    VERIFY that 'Адреса NAS' field has value 'smb://nas.local/Cloud'
+
+STEP 3: Логін один раз на всі папки
+    FILL 'Логін на NAS' field with 'olena' INSIDE 'Підключати диск напряму'
+    PRESS ENTER
+    VERIFY that 'Тепер Здибанка сама відкриває' is present
+    VERIFY that 'Разом перейдуть папки' is NOT present
+
+DONE.

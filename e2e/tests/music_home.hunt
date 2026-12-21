@@ -1,0 +1,26 @@
+@title: music_home
+@context: Олена запускає альбом з картки й повертається до нього з історії.
+@tags: regression, music_home
+@import: * from '../lib/env.hunt'
+
+STEP 1: Запустити альбом без переходу до списку треків
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio'
+    CLICK the 'Альбоми' link
+    CLICK the 'Слухати · Сонячний ранок' button
+    VERIFY that 'Ранкова кава' is present
+
+STEP 2: Відкрити чергу з нижнього плеєра
+    CLICK the 'Відкрити чергу' button
+    VERIFY that 'Далі в черзі' is present
+    VERIFY that 'Це останній трек' is present
+    CLICK the 'Згорнути плеєр' button
+
+STEP 3: Нещодавні треки та повна історія
+    CLICK the 'Треки' link
+    VERIFY that 'Нещодавно слухали' is present
+    CLICK the 'Уся історія' link
+    VERIFY that 'Ранкова кава' is present
+
+DONE.

@@ -1,0 +1,54 @@
+@title: desktop save
+@context: Застосунок для комп’ютера: людина вибрала сервер деінде в мережі, підключення до нього, збереження відео й музики з диска на комп’ютер у вибраній якості. Запускає e2e/desktop.mjs.
+@tags: desktop
+@var: {server} = 127.0.0.1:3197
+
+STEP 1: Сервер уже є в мережі (вибрано в налаштуваннях)
+    VERIFY that 'Цей комп’ютер — сервер' is present
+    VERIFY that 'Сервер уже є в мережі' is present
+    FILL 'Адреса сервера' field with '{server}'
+    CLICK the 'Підключитися' button
+    SET {user} = olena
+    SET {password} = demo1234
+    USE Auth.SignIn
+    VERIFY that 'Збережене' is present
+
+STEP 2: Фільм 1280×720 з диска — у 360p
+    CLICK the 'Відео' link
+    CLICK the 'Диск' link
+    CLICK the 'Фільми' link
+    CLICK the 'Літо в Карпатах' link
+    CLICK the 'Зберегти на комп’ютер' button
+    VERIFY that 'Оригінал: 1280×720' is present
+    VERIFY that '480p' is present
+    CLICK the '360p' radio button
+    CLICK the 'Зберегти' button
+    WAIT FOR 'Збережено на комп’ютері' to be visible
+    VERIFY that '360p ·' is present
+
+STEP 3: Пісня — кнопкою в рядку, папка — одним махом у 96 кбіт/с
+    CLICK the 'Музика' link
+    CLICK the 'Диск' link
+    VERIFY that 'Обійми' is present
+    HOVER over 'Обійми'
+    CLICK the 'Зберегти на комп’ютер' button NEAR 'Обійми'
+    CLICK the 'Папки' link
+    CLICK the 'Океан Ельзи' link
+    CLICK the 'Зберегти на комп’ютер' button NEAR 'Слухати папку'
+    VERIFY that '1 трек' is present
+    CLICK the '96 кбіт/с' radio button
+    CLICK the 'Зберегти' button
+    VERIFY that 'Зберігається: 1 трек' is present
+
+STEP 4: «Збережене» — музика, відео, місце й якість
+    CLICK the 'Збережене' link
+    WAIT FOR '2 треки' to be visible
+    VERIFY that 'Обійми' is present
+    VERIFY that 'Без бою' is present
+    CLICK the 'Місце й якість' link
+    VERIFY that 'Зайнято' is present
+    VERIFY that 'Коли місця забракне, спершу видаляється те, що найдовше не відкривали.' is present
+    CLICK the 'Відео 1' link
+    VERIFY that 'Літо в Карпатах' is present
+
+DONE.

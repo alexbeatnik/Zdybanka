@@ -1,0 +1,194 @@
+# Builds the apps for people: macOS (Apple Silicon and Intel), Windows, Linux and Android. The tests run first, and the
+# desktop installers come from the very run that tested them (tests.yml).
+# Starts on a push to main, by hand (Actions → Build → Run workflow) or on a tag such as v1.0.0: the files of a tag
+# also become a GitHub release, and the apps offer it to people (web/js/update-check.js).
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: # not for tags: a tag is always built
+      - '**.md'
+
+# a second run of the same branch waits for the first: it then takes Node from the cache instead of building it again
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+
+  # Node for Android is built from source (mobile/scripts/build-node-android.sh). That takes hours, so the result stays
+  # in the cache until the build scripts change. GitHub drops a cache nobody used for a week.
+  node-android:
+    name: Node for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mobile/node-bin/arm64-v8a/libnode.so
+          key: node-android-arm64-v8a-${{ hashFiles('mobile/scripts/build-node-android.sh', 'mobile/scripts/patch-node-android.py') }}
+      - name: Build Node for Android (hours without the cache)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          ANDROID_NDK="$ANDROID_HOME/ndk/$NDK" bash mobile/scripts/build-node-android.sh arm64-v8a
+        env:
+          NDK: 27.3.13750724
+      # save right away, not at the end: if a later step fails, the hours are not lost
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mobile/node-bin/arm64-v8a/libnode.so
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libnode-arm64-v8a
+          path: mobile/node-bin/arm64-v8a/libnode.so
+          retention-days: 1
+          if-no-files-found: error
+
+  # ffmpeg for Android (mobile/scripts/build-ffmpeg-android.sh): with it the phone plays AVI and MKV, makes covers and
+  # compresses video. Takes minutes; cached until the script changes.
+  ffmpeg-android:
+    name: ffmpeg for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            mobile/node-bin/arm64-v8a/libffmpeg.so
+            mobile/node-bin/arm64-v8a/libffprobe.so
+            mobile/node-bin/arm64-v8a/libav*.so
+            mobile/node-bin/arm64-v8a/libsw*.so
+          key: ffmpeg-android-arm64-v8a-${{ hashFiles('mobile/scripts/build-ffmpeg-android.sh') }}
+      - name: Build ffmpeg for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          ANDROID_NDK="$ANDROID_HOME/ndk/$NDK" bash mobile/scripts/build-ffmpeg-android.sh arm64-v8a
+        env:
+          NDK: 27.3.13750724
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            mobile/node-bin/arm64-v8a/libffmpeg.so
+            mobile/node-bin/arm64-v8a/libffprobe.so
+            mobile/node-bin/arm64-v8a/libav*.so
+            mobile/node-bin/arm64-v8a/libsw*.so
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-arm64-v8a
+          path: mobile/node-bin/arm64-v8a/lib*.so
+          retention-days: 1
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: [tests, node-android, ffmpeg-android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: libnode-arm64-v8a
+          path: mobile/node-bin/arm64-v8a
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-arm64-v8a
+          path: mobile/node-bin/arm64-v8a
+      - name: Server dependencies (they go into the app)
+        working-directory: .
+        run: npm ci
+      - run: npm ci
+      - name: Android project
+        run: npm run add:android
+      # The permanent signing key is in the repository secrets (docs/RELEASING.md). Android installs an update over the
+      # app only when the key is the same, so a release is never built without it; a run without the key gives a test
+      # apk that installs only from scratch.
+      - name: Build the apk
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          mkdir -p dist
+          if [ -n "$KEYSTORE" ]; then
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/release.p12"
+            trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+            (umask 077 && echo "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE")
+            node scripts/release-apk.mjs
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error title=No signing key::Add the ANDROID_KEYSTORE_BASE64 secret (docs/RELEASING.md): an apk signed with another key would not update the app people already have."
+            exit 1
+          else
+            echo "::warning title=Test apk::There is no ANDROID_KEYSTORE_BASE64 secret (docs/RELEASING.md): this apk will not update an installed app."
+            (cd android && ./gradlew --no-daemon assembleDebug)
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist/Zdybanka-android-arm64-debug.apk
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Zdybanka-Android
+          path: mobile/dist/*.apk
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the apps compare the tag with their own version: a mismatch would offer the same update forever
+      - name: The tag matches the version
+        run: '[ "$GITHUB_REF_NAME" = "v$(node -p "require(''./package.json'').version")" ]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Zdybanka-*
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Zdybanka $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

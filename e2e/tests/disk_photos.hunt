@@ -1,0 +1,33 @@
+@title: disk_photos
+@context: Олена відкриває у «Фото» вкладку «Диск»: знімки з папки на диску сервера видно сіткою, вони відкриваються на весь екран, гортаються, і є кнопка «Завантажити оригінал»; у вкладеній папці — свої фото. Папку «Знімки» підставляє e2e/server.mjs.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Вкладка «Диск» у «Фото»
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    CLICK the 'Фото' link NEAR 'Відео'
+    VERIFY that 'Альбоми' is present
+    CLICK the 'Диск' link NEAR 'Альбоми'
+    VERIFY that 'Знімки' is present
+    VERIFY that '3 фото' is present
+    VERIFY that 'Карпати' is present
+
+STEP 2: Перегляд на весь екран
+    CLICK the 'Відкрити фото Захід.png' button
+    VERIFY that '2 з 3' is present
+    VERIFY that 'Захід.png' is present
+    CLICK the 'Наступне фото' button
+    VERIFY that '3 з 3' is present
+    VERIFY that 'Завантажити оригінал' is present
+    CLICK the 'Закрити' button
+    VERIFY that '2 з 3' is NOT present
+
+STEP 3: Вкладена папка
+    CLICK the 'Карпати' link
+    VERIFY that '1 фото' is present
+    CLICK the 'Відкрити фото Озеро.png' button
+    VERIFY that 'Озеро.png' is present
+    CLICK the 'Закрити' button
+
+DONE.

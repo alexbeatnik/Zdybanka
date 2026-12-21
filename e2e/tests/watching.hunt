@@ -1,0 +1,36 @@
+@title: watching
+@context: Олена вибирає відео на вкладці «Разом», Тарас приймає запрошення.
+@tags: regression, watching
+@import: * from '../lib/env.hunt'
+
+STEP 1: Додати відео
+    NAVIGATE to '{site}/#/videos'
+    USE Auth.SignIn
+    CLICK the 'Завантажити' button
+    UPLOAD '{fixtures}/Manul - Кліп.mp4' to 'Файл'
+    FILL 'Назва' field with 'Вечір у горах'
+    CLICK the 'Завантажити відео' button
+    VERIFY that 'Мої сеанси' is present
+
+STEP 2: Запросити друга з вкладки «Разом»
+    NAVIGATE to '{site}/#/videos?tab=together'
+    FILL 'Пошук відео' field with 'Вечір у горах'
+    CLICK the 'Запросити друзів на «Вечір у горах»' button
+    FILL 'Знайти друга' field with 'Тарас'
+    CLICK 'Тарас Шевчук'
+    CLICK the 'Запросити' button NEAR 'Скасувати'
+    VERIFY that 'Ви ведете перегляд' is present
+    VERIFY that 'Запрошено 1' is present
+    USE Auth.SignOut
+
+STEP 3: Увійти за запрошенням
+    SET {user} = taras
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/videos?tab=together'
+    CLICK the 'Приєднатися' button
+    VERIFY that 'Веде Олена Коваль' is present
+    VERIFY that 'Синхронізувати' is present
+    CLICK the 'Вийти' button NEAR 'Синхронізувати'
+    VERIFY that 'Мої сеанси' is present
+
+DONE.

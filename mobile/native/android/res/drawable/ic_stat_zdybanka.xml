@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок сповіщення: знак з логотипа Здибанки (web/img/logo.svg), одним кольором, як вимагає Android. Згенеровано desktop/scripts/icons.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:translateX="72" android:translateY="51.339" android:scaleX="9.565" android:scaleY="9.565">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M0 0H62C78 0 89 10 89 24C89 33 85 39 78 43C87 47 92 54 92 64C92 79 80 89 63 89H30L10 100V89H0V69H61C67 69 70 66 70 61C70 56 67 53 61 53H36L51 35H60C65 35 68 32 68 27C68 23 65 20 60 20H0Z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M4 29L31 44.5L4 60Z" />
+    </group>
+</vector>

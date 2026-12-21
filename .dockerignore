@@ -1,0 +1,11 @@
+node_modules
+data
+mobile
+e2e
+server/test
+docs
+.git
+.gitignore
+*.log
+.DS_Store
+.env

@@ -1,0 +1,18 @@
+{
+  "appId": "net.zdybanka.app",
+  "appName": "Здибанка",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": [
+      "127.0.0.1"
+    ]
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

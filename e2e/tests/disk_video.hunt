@@ -1,0 +1,52 @@
+@title: disk_video
+@context: Олена дивиться мультики з папки на диску сервера: дві папки з відео, вкладені теки, «Далі в папці», кнопки «Назад» і «Вперед»; фільм з диска додає до своїх відео.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Папки з диска
+    NAVIGATE to '{site}/#/videos'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/videos'
+    CLICK the 'Диск' link
+    VERIFY that 'Ще відео' is present
+    CLICK the 'Фільми' link
+    VERIFY that 'Літо в Карпатах' is present
+    CLICK the 'Мультики' link
+    VERIFY that 'Зайчик' is present
+
+STEP 2: Дивитися й перейти до наступного
+    CLICK the 'Ведмедик' link
+    VERIFY that 'Завантажити оригінал' is present
+    VERIFY that 'Далі в папці' is present
+    VERIFY that '1 із 2' is present
+    VERIFY that 'Автоматично грати наступне' is present
+    CLICK the 'Наступне відео' link
+    VERIFY that '2 із 2' is present
+    VERIFY that 'Ведмедик' is present
+    CLICK the 'Мультики' link
+    VERIFY that 'Літо в Карпатах' is NOT present
+    VERIFY that 'Зайчик' is present
+
+STEP 3: Назад і вперед
+    CLICK the 'Назад' button
+    VERIFY that 'Завантажити оригінал' is present
+    CLICK the 'Вперед' button
+    VERIFY that 'Завантажити оригінал' is NOT present
+    CLICK the 'Фільми' link
+    VERIFY that 'Літо в Карпатах' is present
+    CLICK the 'Назад' button
+    VERIFY that 'Літо в Карпатах' is NOT present
+    VERIFY that 'Зайчик' is present
+    CLICK the 'Вперед' button
+    VERIFY that 'Літо в Карпатах' is present
+
+STEP 4: Додати фільм до своїх відео
+    CLICK the 'Літо в Карпатах' link
+    VERIFY that 'Завантажити оригінал' is present
+    CLICK the 'Додати до моїх відео' button
+    VERIFY that 'моїх відео' is present
+    VERIFY that 'Додати до моїх відео' is NOT present
+    NAVIGATE to '{site}/#/videos'
+    VERIFY that 'Літо в Карпатах' is present
+
+DONE.

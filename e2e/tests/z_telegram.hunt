@@ -1,0 +1,27 @@
+@title: telegram_controls
+@context: Ручне очищення наприкінці тестів на тимчасовому сервері
+@tags: regression, telegram_controls, news_ui
+@import: * from '../lib/env.hunt'
+
+STEP 1: Перед очищенням можна передумати
+    NAVIGATE to '{site}/#/news'
+    USE Auth.SignIn
+    CLICK the 'Очистити дописи Telegram' button
+    VERIFY that 'Цю дію не можна скасувати' is present
+    CLICK the 'Скасувати' button
+    VERIFY that 'Підвантажити нові' is present
+
+STEP 2: Очистити дописи, залишити список каналів
+    CLICK the 'Очистити дописи Telegram' button
+    CLICK the 'Очистити' button NEAR 'Скасувати'
+    VERIFY that 'Видалено' is present
+    VERIFY that 'Читанка' is present
+
+STEP 3: Додати розважальні канали
+    NAVIGATE to '{site}/#/admin'
+    CLICK the 'Додати розважальні' button
+    VERIFY that '@ukrmemnik' is present
+    VERIFY that '@vertigoUA' is present
+    VERIFY that 'Додати розважальні' is NOT present
+
+DONE.

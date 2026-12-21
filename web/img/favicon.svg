@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Згенеровано desktop/scripts/icons.mjs з web/img/logo.svg -->
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #142221; }
+      .c0 { fill: #70f2cc; }
+      .c1 { fill: #ffad53; }
+    }
+  </style>
+  <rect class="bg" width="1024" height="1024" rx="256" fill="#073d40"/>
+  <g transform="translate(177 161.27) scale(7.283)">
+    <path class="c0" fill="#70f2cc" fill-rule="evenodd" d="M0 0H62C78 0 89 10 89 24C89 33 85 39 78 43C87 47 92 54 92 64C92 79 80 89 63 89H30L10 100V89H0V69H61C67 69 70 66 70 61C70 56 67 53 61 53H36L51 35H60C65 35 68 32 68 27C68 23 65 20 60 20H0Z"/>
+    <path class="c1" fill="#ffad53" fill-rule="evenodd" d="M4 29L31 44.5L4 60Z"/>
+  </g>
+</svg>

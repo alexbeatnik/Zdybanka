@@ -1,0 +1,34 @@
+@title: dialogs
+@context: Олена створює особисту папку, закріплює чат, переміщає до архіву й повертає.
+@tags: regression, chat
+@import: * from '../lib/env.hunt'
+
+STEP 1: Додати чат до нової папки
+    NAVIGATE to '{site}/#/chat'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/chat'
+    CLICK the 'Дії з розмовою «Тарас Шевчук»' button
+    CLICK 'До папки'
+    CLICK the 'Нова папка' button
+    FILL 'Назва папки' field with 'Мандрівки'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    CLICK the 'Мандрівки' button
+    VERIFY that 'Тарас Шевчук' is present
+
+STEP 2: Закріплення та архів
+    CLICK the 'Дії з розмовою «Тарас Шевчук»' button
+    CLICK 'Закріпити'
+    VERIFY that 'Розмову закріплено' is present
+    CLICK the 'Дії з розмовою «Тарас Шевчук»' button
+    VERIFY that 'Відкріпити' is present
+    CLICK 'В архів'
+    VERIFY that 'Розмову переміщено в архів' is present
+    CLICK the 'Архів' button
+    CLICK the 'Дії з розмовою «Тарас Шевчук»' button
+    CLICK 'З архіву'
+    VERIFY that 'Розмову повернуто з архіву' is present
+    CLICK the 'Усі' button
+    CLICK the 'Мандрівки' button
+    VERIFY that 'Тарас Шевчук' is present
+
+DONE.

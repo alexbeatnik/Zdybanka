@@ -1,0 +1,40 @@
+@title: nas_find
+@context: Адміністратор (Олена) на телефоні не знає адреси NAS: натискає «Знайти диски в мережі», відкриває знайдений NAS, заходить у спільну папку, а в ній — у потрібну папку, і додає саме її як відео. Відповіді про мережу підмінено — справжня мережа не перебирається.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Знайти диски в мережі
+    MOCK GET '/api/admin/library/nas' with '{fixtures}/nas_found.json'
+    MOCK POST '/api/admin/library/nas/shares' with '{fixtures}/nas_shares.json'
+    MOCK POST '/api/admin/library/nas/dirs' with '{fixtures}/nas_dirs.json'
+    NAVIGATE to '{site}/#/admin'
+    USE Auth.SignIn
+    VERIFY that 'Відео, музика й фото з диска' is present
+    CLICK the 'Знайти диски в мережі' button
+    VERIFY that 'Домашній NAS' is present
+    VERIFY that 'DESKTOP-OLENA' is present
+
+STEP 2: Спільні папки на NAS
+    CLICK the 'Відкрити Домашній NAS' button
+    VERIFY that 'Фільми й серіали' is present
+    VERIFY that 'Music' is present
+
+STEP 3: Зайти в спільну папку, а в ній — у потрібну
+    CLICK the 'Відкрити папку Video' button
+    VERIFY that 'Додати цю папку як' is present
+    VERIFY that 'Тут: 1 відео' is present
+    CLICK the 'Відкрити папку Серіали' button
+    VERIFY that 'Спільні папки' is present
+    VERIFY that 'Video' is present INSIDE 'Шлях на диску'
+
+STEP 4: Додати саме цю папку як відео
+    CLICK the 'Додати Серіали як відео' button
+    VERIFY that 'розділу «Відео»' is present
+    VERIFY that 'Прибрати папку Серіали' is present
+
+STEP 5: Прибрати папку
+    CLICK the 'Прибрати папку Серіали' button
+    CLICK the 'Прибрати' button
+    VERIFY that 'Прибрати папку Серіали' is NOT present
+
+DONE.

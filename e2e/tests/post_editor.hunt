@@ -1,0 +1,32 @@
+@title: post_editor
+@context: Авторка додає емодзі й фото, повертається до чернетки, перевіряє вигляд і публікує допис.
+@tags: regression, feed, editor
+@import: * from '../lib/env.hunt'
+
+STEP 1: Створити чернетку з фото
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    FILL 'Що у вас нового?' field with 'Побачимось на заході сонця'
+    CLICK the 'Емодзі для допису' button
+    PRESS Enter
+    UPLOAD '{fixtures}/sunset.png' to 'Додати фото'
+    VERIFY that 'Прибрати фото 1' is present
+    VERIFY that 'Чернетку збережено' is present
+    CLICK the 'Перегляд' button
+    VERIFY that 'Побачимось на заході сонця😊' is present
+    CLICK the 'Редагувати' button
+
+STEP 2: Відновити після переходу і опублікувати
+    NAVIGATE to '{site}/#/friends'
+    NAVIGATE to '{site}/#/feed'
+    VERIFY that 'Чернетку відновлено' is present
+    VERIFY that 'Прибрати фото 1' is present
+    CLICK the 'Перегляд' button
+    CLICK the 'Опублікувати' button
+    VERIFY that 'Прибрати фото 1' is NOT present
+    VERIFY that 'Побачимось на заході сонця😊' is present
+    CLICK the 'Оновити' button
+    VERIFY that 'Чернетку відновлено' is NOT present
+    VERIFY that 'Побачимось на заході сонця😊' is present
+
+DONE.

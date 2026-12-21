@@ -1,0 +1,179 @@
+# Tests that must pass before a change is merged. They run on every pull request; the Build workflow calls them too,
+# so nothing is built for people or released from code that fails them.
+# The "All tests" job at the end is the one to require in the branch rules (docs/RELEASING.md).
+name: Tests
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: ['ci/**'] # try the pipeline without opening a pull request
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  MANUL_VERSION: 0.2.1
+  MANUL_SHA256: c0776ac5ffe7f79e740b483df22dd9ce06fe2394781648dcec3fd3f574de8c78
+
+jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # Samba is the real NAS for the network drive tests; ffmpeg converts video and audio
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg samba
+      - run: npm ci
+      - run: npm run i18n
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+
+  ui:
+    name: Interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install Manul
+        run: |
+          curl -fsSL -o manul.tar.gz "https://github.com/alexbeatnik/manul-browser/releases/download/v$MANUL_VERSION/manul_${MANUL_VERSION}_linux_amd64.tar.gz"
+          echo "$MANUL_SHA256  manul.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/manul" && tar -xzf manul.tar.gz -C "$RUNNER_TEMP/manul"
+          rm manul.tar.gz
+          echo "MANUL=$(find "$RUNNER_TEMP/manul" -type f -name manul)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: node e2e/run.mjs --headless --html-report
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interface-report
+          path: |
+            e2e/reports
+            e2e/screenshots
+          retention-days: 7
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            # no Apple certificate: ad-hoc signature without the hardened runtime (with it macOS would refuse to start
+            # an Electron signed with another key)
+            args: --mac --arm64 --x64 -c.mac.identity=- -c.mac.hardenedRuntime=false
+            files: desktop/dist/Zdybanka*.dmg
+          - name: Windows
+            os: windows-latest
+            args: --win --x64
+            files: desktop/dist/Zdybanka*.exe
+          - name: Linux
+            os: ubuntu-latest
+            args: --linux --x64
+            files: |
+              desktop/dist/Zdybanka*.AppImage
+              desktop/dist/Zdybanka*.deb
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run bundle
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # the built app itself: it opens, becomes a server and stops it on exit
+      - name: Start the built app
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node ../e2e/packaged.mjs
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Zdybanka-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14
+
+  app:
+    name: Desktop app scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg xvfb
+      - name: Install Manul
+        run: |
+          curl -fsSL -o manul.tar.gz "https://github.com/alexbeatnik/manul-browser/releases/download/v$MANUL_VERSION/manul_${MANUL_VERSION}_linux_amd64.tar.gz"
+          echo "$MANUL_SHA256  manul.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/manul" && tar -xzf manul.tar.gz -C "$RUNNER_TEMP/manul"
+          rm manul.tar.gz
+          echo "MANUL=$(find "$RUNNER_TEMP/manul" -type f -name manul)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      # Electron from npm has no setuid sandbox helper, so it needs user namespaces, which Ubuntu restricts
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a npm run test:desktop
+      - run: xvfb-run -a npm run test:voice
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-app-report
+          path: |
+            e2e/reports
+            e2e/screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+
+  all:
+    name: All tests
+    if: always()
+    needs: [server, ui, desktop, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "$RESULTS" = "success success success success" ]'
+        env:
+          RESULTS: ${{ needs.server.result }} ${{ needs.ui.result }} ${{ needs.desktop.result }} ${{ needs.app.result }}

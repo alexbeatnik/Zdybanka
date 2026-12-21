@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Фон адаптивної іконки в темній темі — як тло темної теми Здибанки. Згенеровано desktop/scripts/icons.mjs. -->
+<resources>
+    <color name="ic_launcher_background">#142221</color>
+</resources>

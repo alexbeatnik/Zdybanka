@@ -1,0 +1,57 @@
+@title: disk_music
+@context: Олена слухає музику з диска сервера: уся музика одним списком, пошук, «Слухати все», альбом з папки; пісню з диска додає до своєї музики; повертається з іншого розділу в ту саму папку.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Уся музика одним списком
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio'
+    CLICK the 'Диск' link
+    VERIFY that 'Обійми' is present
+    VERIFY that 'Без бою' is present
+    FILL 'Пошук музики на диску' field with 'бою'
+    VERIFY that 'Знайдено 1 трек з 2' is present
+    VERIFY that 'Обійми' is NOT present
+
+STEP 2: Слухати все
+    NAVIGATE to '{site}/#/audio?tab=disk'
+    VERIFY that 'Обійми' is present
+    CLICK the 'Слухати все' button
+    VERIFY that 'Без бою' is present INSIDE 'Зараз грає'
+    CLICK the 'Наступний трек' button
+    VERIFY that 'Обійми' is present INSIDE 'Зараз грає'
+
+STEP 3: Альбом з папки
+    CLICK the 'Папки' link
+    CLICK the 'Океан Ельзи' link
+    VERIFY that 'Слухати папку' is present
+    CLICK the 'Слухати папку' button
+    VERIFY that 'Обійми' is present INSIDE 'Зараз грає'
+    CLICK the 'Назад' button
+    VERIFY that 'Слухати папку' is NOT present
+
+STEP 4: Пісня з диска — у свою музику
+    NAVIGATE to '{site}/#/audio?tab=disk'
+    VERIFY that 'Обійми' is present
+    CLICK the 'Додати до моєї музики: Обійми' button
+    VERIFY that 'у вашій музиці' is present
+    VERIFY that 'У моїй музиці' is present
+    CLICK the 'Моя музика' link
+    VERIFY that 'Обійми' is present
+    VERIFY that 'Без бою' is NOT present
+
+STEP 5: Пішла в інший розділ і повернулася — та сама папка
+    NAVIGATE to '{site}/#/audio?tab=disk&view=folders'
+    CLICK the 'Океан Ельзи' link
+    VERIFY that 'Слухати папку' is present
+    CLICK the 'Друзі' link
+    VERIFY that 'Слухати папку' is NOT present
+    CLICK the 'Музика' link
+    VERIFY that 'Слухати папку' is present
+    CLICK the 'Моя музика' link
+    VERIFY that 'Слухати папку' is NOT present
+    CLICK the 'Диск' link
+    VERIFY that 'Слухати папку' is present
+
+DONE.

@@ -1,0 +1,43 @@
+@title: video
+@context: Олена завантажує домашнє відео з назвою й коментує його. Файл генерує e2e/run.mjs.
+@tags: regression, video
+@import: * from '../lib/env.hunt'
+
+STEP 1: Завантажити відео
+    NAVIGATE to '{site}/#/videos'
+    USE Auth.SignIn
+    CLICK the 'Завантажити' button
+    VERIFY that 'Нове відео' is present
+    UPLOAD '{fixtures}/Manul - Кліп.mp4' to 'Файл'
+    FILL 'Назва' field with 'Суботник у дворі'
+    CLICK the 'Завантажити відео' button
+    VERIFY that 'переглядів' is present
+    VERIFY that 'Суботник у дворі' is present
+    CLICK the 'Кінорежим' button
+    VERIFY that 'Вийти з кінорежиму (Esc)' is present
+    PRESS Escape
+    CLICK the 'Вимкнути звук (M)' button
+    VERIFY that 'Увімкнути звук (M)' is present
+    CLICK the 'Увімкнути звук (M)' button
+    VERIFY that 'Вимкнути звук (M)' is present
+
+STEP 2: Прокоментувати
+    FILL 'Написати коментар' field with 'Дякую всім, хто прийшов!'
+    CLICK the 'Надіслати коментар' button
+    VERIFY that 'Дякую всім, хто прийшов!' is present
+
+STEP 3: Відео в списку
+    CLICK the 'Відео' link NEAR 'Фото'
+    CLICK the 'Показати списком' button
+    VERIFY that 'Показати сіткою' is present
+    CLICK the 'Показати сіткою' button
+    VERIFY that 'Суботник у дворі' is present
+
+STEP 4: Приватний список
+    CLICK the 'Суботник у дворі' link
+    CLICK the 'Переглянути пізніше' button
+    VERIFY that 'Прибрати зі списку «На потім»' is present
+    NAVIGATE to '{site}/#/videos?tab=later'
+    VERIFY that 'Суботник у дворі' is present
+
+DONE.

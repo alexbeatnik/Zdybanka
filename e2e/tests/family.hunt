@@ -1,0 +1,45 @@
+@title: family
+@context: Олена створює приватний простір родини, список покупок та закладку.
+@tags: regression, family
+@import: * from '../lib/env.hunt'
+
+STEP 1: Родина
+    NAVIGATE to '{site}/#/family'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/family'
+    CLICK the 'Створити родину' button
+    FILL 'Назва родини' field with 'Домашнє коло'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    VERIFY that 'Домашнє коло' is present
+    VERIFY that 'Найближчі події' is present
+
+STEP 2: Покупки
+    CLICK the 'Новий список' button
+    FILL 'Назва' field with 'Пікнік'
+    CLICK the 'Додати' button NEAR 'Скасувати'
+    FILL 'Новий пункт' field with 'Яблука'
+    CLICK the 'Додати пункт' button
+    VERIFY that 'Яблука' is present
+    VERIFY that 'Виконано 0 з 1' is present
+
+STEP 3: Закладка
+    CLICK the 'Закладки родини' link
+    CLICK the 'Додати закладку' button
+    FILL 'Назва' field with 'Мапа'
+    FILL 'Посилання' field with 'https://example.org/map'
+    CLICK the 'Додати' button NEAR 'Скасувати'
+    VERIFY that 'example.org' is present
+
+STEP 4: Перегляд календаря без відкриття форми
+    CLICK the 'Календар' link
+    VERIFY that 'Події місяця' is present
+    CLICK the 'Сьогодні' button
+    VERIFY that 'На цей день планів немає' is present
+    CLICK the 'Додати подію' button
+    FILL 'Назва' field with 'Родинна вечеря'
+    CLICK the 'Додати' button NEAR 'Скасувати'
+    VERIFY that 'Родинна вечеря' is present
+    CLICK the 'Наступний місяць' button
+    VERIFY that 'Цього місяця ще немає подій' is present
+
+DONE.

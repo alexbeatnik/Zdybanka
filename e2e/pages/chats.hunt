@@ -1,0 +1,8 @@
+@page: Chats
+@context: Повідомлення: список розмов ліворуч, розмова праворуч.
+@export: Send
+
+STEP Send:
+    FILL 'Повідомлення' field with '{message}'
+    CLICK the 'Надіслати' button
+    VERIFY that '{message}' is present

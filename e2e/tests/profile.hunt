@@ -1,0 +1,46 @@
+@title: profile
+@context: Людина доповнює анкету й змінює статус; зміни видно в профілі.
+@tags: regression, profile
+@import: * from '../lib/env.hunt'
+
+STEP 1: Анкета
+    NAVIGATE to '{site}/#/edit'
+    USE Auth.SignIn
+    FILL 'Рідне місто' field with 'Вінниця'
+    CLICK the 'Зберегти' button
+    VERIFY that 'Зміни збережено' is present
+    CLICK the 'Освіта й робота' link
+    FILL 'Місце роботи' field with 'Міська бібліотека'
+    CLICK the 'Зберегти' button
+    VERIFY that 'Зміни збережено' is present
+
+STEP 2: Зміни в профілі
+    CLICK the 'Переглянути' link
+    CLICK the 'Інформація' link
+    VERIFY that 'Міська бібліотека' is present
+    VERIFY that 'Вінниця' is present
+
+STEP 3: Новий статус
+    CLICK the 'Дописи' link
+    CLICK the 'Весна — найкращий час для нових починань 🌷' button
+    FILL 'Статус' field with 'Готую борщ на всю родину'
+    CLICK the 'Зберегти' button NEAR 'Скасувати'
+    NAVIGATE to '{site}/#/feed'
+    CLICK the 'Олена Коваль Мій профіль' link
+    VERIFY that 'Готую борщ на всю родину' is present
+    VERIFY that 'Весна — найкращий час для нових починань' is NOT present
+
+STEP 4: Вибрати оформлення профілю
+    CLICK the 'Оформлення профілю' button
+    CLICK the 'Зоряна ніч' button
+    CLICK the 'Ірис' button
+    CLICK the 'Зберегти' button NEAR 'Скасувати'
+    VERIFY that 'Оформлення збережено' is present
+
+STEP 5: Скасувати зміну статусу
+    CLICK the 'Готую борщ на всю родину' button
+    CLICK the 'Очистити статус' button
+    CLICK the 'Скасувати' button
+    VERIFY that 'Готую борщ на всю родину' is present
+
+DONE.

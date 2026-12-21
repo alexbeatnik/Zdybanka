@@ -1,0 +1,68 @@
+@title: music_library
+@context: Олена знаходить альбом, створює приватний плейлист та додає трек.
+@tags: regression, music_library
+@import: * from '../lib/env.hunt'
+
+STEP 1: Альбом і виконавець
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio'
+    CLICK the 'Альбоми' link
+    CLICK the 'Сонячний ранок' link
+    VERIFY that 'Ранкова кава' is present
+    CLICK the 'Виконавці' link
+    CLICK the 'Домашній оркестр' link
+    VERIFY that 'Ранкова кава' is present
+
+STEP 2: Створити плейлист
+    CLICK the 'Плейлисти' link
+    CLICK the 'Створити' button
+    FILL 'Назва плейлиста' field with 'У дорогу'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    VERIFY that 'У дорогу' is present
+    CLICK the 'Додати трек' button
+    CLICK the 'Ранкова кава' button
+    VERIFY that 'Слухати все' is present
+    CLICK the 'Плейлисти' link
+    CLICK the 'У дорогу' link
+    VERIFY that 'Ранкова кава' is present
+
+STEP 3: Розгорнути плеєр і змінити звук
+    CLICK the 'Слухати все' button
+    CLICK the 'Розгорнути плеєр' button
+    VERIFY that 'Еквалайзер' is present
+    CLICK the 'Бас' button
+    VERIFY that '+5 дБ' is present
+    CLICK the 'Рівно' button
+
+STEP 4: Текст пісні
+    CLICK the 'Текст' button
+    VERIFY that 'Додайте слова до треку' is present
+    CLICK the 'Вставити' button
+    FILL 'Текст пісні з часовими мітками' field with '[00:00.00]Ранок над містом'
+    CLICK the 'Зберегти' button
+    VERIFY that 'Ранок над містом' is present
+    CLICK the 'Згорнути плеєр' button
+    CLICK the 'Розгорнути плеєр' button
+    CLICK the 'Текст' button
+    VERIFY that 'Ранок над містом' is present
+    CLICK the 'Згорнути плеєр' button
+
+STEP 5: Черга й повернення до тексту
+    CLICK the 'Розгорнути плеєр' button
+    CLICK the 'Черга' button
+    VERIFY that 'Далі в черзі' is present
+    VERIFY that 'Це останній трек' is present
+    CLICK the 'Текст' button
+    VERIFY that 'Ранок над містом' is present
+    CLICK the 'Змінити' button NEAR 'Текст пісні'
+    FILL 'Текст пісні з часовими мітками' field with '[00:00.00]Чернетка рядка'
+    CLICK the 'Звук' button
+    VERIFY that 'Еквалайзер' is present
+    CLICK the 'Текст' button
+    VERIFY that 'Час рядків' is present
+    CLICK the 'Скасувати' button
+    VERIFY that 'Ранок над містом' is present
+    CLICK the 'Згорнути плеєр' button
+
+DONE.

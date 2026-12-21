@@ -1,0 +1,22 @@
+@title: post
+@context: Людина публікує допис, вподобує його й коментує.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+
+STEP 1: Опублікувати допис
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    SET {text} = Перевірка Manul: допис зі стрічки
+    USE Feed.Post
+
+STEP 2: Вподобати
+    CLICK the 'Подобається' button NEAR '{text}'
+    VERIFY that '1' is present NEAR '{text}'
+
+STEP 3: Прокоментувати
+    CLICK the 'Коментувати' button NEAR '{text}'
+    FILL 'Написати коментар…' field with 'Коментар від Manul'
+    CLICK the 'Надіслати коментар' button
+    VERIFY that 'Коментар від Manul' is present
+
+DONE.

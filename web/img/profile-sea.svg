@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#72ced9"/><stop offset="1" stop-color="#ffebc0"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".15" y2="1">
+      <stop stop-color="#62c5ca"/><stop offset=".4" stop-color="#209eb4"/><stop offset="1" stop-color="#06647e"/>
+    </linearGradient>
+    <g id="sail">
+      <path fill="#16455c" d="M-30 0h64l-10 9h-45zM-3-72h2V2h-2z"/>
+      <path fill="#fff9da" d="M2-76Q27-47 30-8L2-5Z"/>
+      <path fill="#f77751" d="M-6-62-29-6l23 2z"/>
+      <path fill="#ddf9ea" opacity=".7" d="M-55 11h92l-65 2zm24 6h56l-28 2z"/>
+    </g>
+    <path id="bird" d="M0 0q9-2 15 6 5-11 18-12" fill="none" stroke="#235e65" stroke-width="2.6" stroke-linecap="round"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v168H0z"/>
+  <circle cx="735" cy="103" r="55" fill="#fff8cd"/>
+  <path fill="#fff8e6" opacity=".75" d="M30 90q62-6 85-6 41-49 91-4l151 10zm536 32 146-4 64 4zm221-50 136-5q39-34 76-3l72 8z"/>
+  <path fill="#80b7b3" d="M0 99q158-27 332 30l56-7 154 44h198l151-34 92-7 115-41 102 18v76H0z"/>
+  <path fill="#448d93" d="M0 122q89-10 175 15l82-2 176 34h338l154-29 46 6 229-59v89H0z"/>
+  <path fill="url(#water)" d="M0 164h1200v136H0z"/>
+  <path fill="#ffefb4" opacity=".84" d="M673 165h121l-43 4 21 4-90-2 42-3zm23 13h84l-90 3zm9 11 84-2-31 4zm-30 11 72-3 42 2-54 3zm36 12h85l-70 3zm-6 13 42-3 17 3zm19 14h57l-28 2z"/>
+  <path fill="#c9faf2" opacity=".65" d="m157 182 213-3-53 4zm420 4h91l-70 2zm265 3 184-4-57 5zM310 226l180-3-62 4zm286-18 65-2 36 2zm255 29 209-4-77 6zM544 266l81-3 89 2zm-228-20h72l-61 2z"/>
+  <path fill="#21777a" d="M1200 80q-65 7-107 46l-98 26-92 30h297zM0 87l116 42 38-3 84 23 63 44H0z"/>
+  <path fill="#124e5d" d="M0 103q140 53 172 95l100 32 84 70H0zm1200 20-52 12-28 40-68 21-31 44 179 14z"/>
+  <path fill="#0b3c4e" d="M0 142q128 53 216 136l200 22H0zm1200 47-48 13-39 43-112 25-87 30h286z"/>
+  <use href="#bird" x="566" y="75"/><use href="#bird" transform="translate(604 88) scale(.7)"/>
+  <use href="#bird" transform="translate(647 60) scale(.65)"/>
+  <use href="#sail" transform="translate(806 215) scale(.7)"/>
+  <use href="#sail" transform="translate(515 237) scale(1.34)"/>
+</svg>

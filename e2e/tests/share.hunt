@@ -1,0 +1,20 @@
+@title: share
+@context: Олена ділиться новиною з Telegram-каналу на своїй сторінці, додавши кілька слів.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Поділитися новиною
+    NAVIGATE to '{site}/#/news'
+    USE Auth.SignIn
+    CLICK the 'Поділитися дописом' button NEAR 'Футбольний турнір у суботу'
+    VERIFY that 'Поділитися дописом' is present
+    FILL 'Ваш коментар' field with 'Хто з нами вболівати?'
+    CLICK the 'Поділитися' button
+    VERIFY that 'Допис опубліковано на вашій сторінці' is present
+
+STEP 2: Допис на своїй сторінці
+    CLICK the 'Олена Коваль Мій профіль' link
+    VERIFY that 'Хто з нами вболівати?' is present
+    VERIFY that 'Футбольний турнір у суботу' is present
+
+DONE.

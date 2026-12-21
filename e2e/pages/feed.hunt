@@ -1,0 +1,8 @@
+@page: Feed
+@context: Стрічка: форма нового допису та дописи друзів і спільнот.
+@export: Post
+
+STEP Post:
+    FILL 'Що у вас нового?' field with '{text}'
+    CLICK the 'Опублікувати' button
+    VERIFY that '{text}' is present

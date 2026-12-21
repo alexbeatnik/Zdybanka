@@ -1,0 +1,20 @@
+@title: people_filters
+@context: Олена шукає друга за містом і скидає запит без результатів.
+@tags: regression, people
+@import: * from '../lib/env.hunt'
+
+STEP 1: Знайти за містом
+    NAVIGATE to '{site}/#/friends'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/friends'
+    FILL 'Пошук серед друзів' field with 'ЛЬВІВ'
+    VERIFY that 'Знайдено 1 людину' is present
+    VERIFY that 'Тарас Шевчук' is present
+
+STEP 2: Повернути весь список
+    FILL 'Пошук серед друзів' field with 'Невідоме місто'
+    VERIFY that 'Збігів немає' is present
+    CLICK the 'Скинути пошук' button
+    VERIFY that 'Тарас Шевчук' is present
+
+DONE.

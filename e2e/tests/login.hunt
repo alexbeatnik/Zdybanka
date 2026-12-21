@@ -1,0 +1,15 @@
+@title: login
+@context: Людина входить, бачить стрічку з меню й виходить.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+
+STEP 1: Увійти
+    NAVIGATE to '{site}/'
+    USE Auth.SignIn
+    VERIFY that 'Повідомлення' is present
+    VERIFY that 'Що у вас нового?' is present
+
+STEP 2: Вийти
+    USE Auth.SignOut
+
+DONE.

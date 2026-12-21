@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Логотип Здибанки (web/img/logo.svg) на плитці із заокругленими кутами — для заставки. Згенеровано desktop/scripts/icons.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:fillColor="#073D40" android:pathData="M224,0h576a224,224 0,0 1,224 224v576a224,224 0,0 1,-224 224H224A224,224 0,0 1,0 800V224A224,224 0,0 1,224 0Z" />
+    <group android:translateX="177" android:translateY="161.27" android:scaleX="7.283" android:scaleY="7.283">
+        <path android:fillColor="#70F2CC" android:fillType="evenOdd" android:pathData="M0 0H62C78 0 89 10 89 24C89 33 85 39 78 43C87 47 92 54 92 64C92 79 80 89 63 89H30L10 100V89H0V69H61C67 69 70 66 70 61C70 56 67 53 61 53H36L51 35H60C65 35 68 32 68 27C68 23 65 20 60 20H0Z" />
+        <path android:fillColor="#FFAD53" android:fillType="evenOdd" android:pathData="M4 29L31 44.5L4 60Z" />
+    </group>
+</vector>

@@ -1,0 +1,12 @@
+@page: Groups
+@context: Спільноти: мої, пошук, створення нової.
+@export: Create
+
+STEP Create:
+    CLICK the 'Створити' button
+    VERIFY that 'Нова спільнота' is present
+    FILL 'Назва' field with '{group}'
+    FILL 'Опис' field with '{about}'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    VERIFY that 'Запросити друзів' is present
+    VERIFY that '{group}' is present

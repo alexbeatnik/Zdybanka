@@ -1,0 +1,37 @@
+@title: disk_long_list
+@context: У папці на диску сотня відео: спершу видно лише перші картки, а решта домальовується, коли Олена гортає вниз — сторінка не підвисає на великих папках. Так само показуються пісні й фото з диска.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Спершу — лише перші картки
+    NAVIGATE to '{site}/#/videos?tab=disk'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/videos?tab=disk'
+    CLICK the 'Ще відео' link
+    CLICK the 'Серіал' link
+    VERIFY that 'Серія 001' is present
+    VERIFY that 'Серія 036' is present
+    VERIFY that 'Серія 037' is NOT present
+    VERIFY that 'Серія 100' is NOT present
+
+STEP 2: Решта — під час гортання
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    WAIT 1
+    VERIFY that 'Серія 037' is present
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    WAIT 1
+    VERIFY that 'Серія 100' is present
+
+DONE.

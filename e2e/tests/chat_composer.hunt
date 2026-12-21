@@ -1,0 +1,32 @@
+@title: chat_composer
+@context: Олена додає стікер, GIF і фото до чернетки без автоматичного надсилання.
+@tags: regression, chat
+@import: * from '../lib/env.hunt'
+
+STEP 1: Стікер і GIF у полі введення
+    NAVIGATE to '{site}/#/chat'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/chat'
+    CLICK the 'Тарас Шевчук' link
+    CLICK the 'Емодзі' button
+    CLICK the 'Стікери' button
+    CLICK the 'Обіймаю' button
+    VERIFY that 'Стікер' is present
+    CLICK the 'Прибрати вкладення' button
+    CLICK the 'Емодзі' button
+    CLICK the 'GIF' button
+    CLICK the 'Ура!' button
+    VERIFY that 'Прибрати вкладення' is present
+    CLICK the 'Прибрати вкладення' button
+
+STEP 2: Відкрити кадрування, не втратити текст і надіслати фото
+    FILL 'Повідомлення' field with 'Захід сонця на згадку'
+    CLICK the 'Прикріпити файл' button
+    UPLOAD '{fixtures}/sunset.png' to 'Фото з пристрою'
+    CLICK the 'Кадрувати фото' button
+    VERIFY that 'Кадрування фото' is present
+    CLICK the 'Застосувати' button
+    CLICK the 'Надіслати' button
+    VERIFY that 'Захід сонця на згадку' is present
+
+DONE.

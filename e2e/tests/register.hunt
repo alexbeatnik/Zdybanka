@@ -1,0 +1,22 @@
+@title: register
+@context: Новий мешканець реєструється й одразу потрапляє в редагування профілю.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+
+STEP 1: Заповнити реєстрацію
+    NAVIGATE to '{site}/'
+    CLICK the 'Реєстрація' tab
+    VERIFY that 'Створіть профіль' is present
+    FILL 'Ім’я' field with 'Ігор'
+    FILL 'Прізвище' field with 'Ткач'
+    SELECT 'чоловіча' from 'Стать' dropdown
+    FILL 'Придумайте логін' field with 'igor'
+    FILL 'Придумайте пароль' field with 'test1234'
+    CLICK the 'Зареєструватися' button
+
+STEP 2: Опинитися в редагуванні профілю
+    VERIFY that 'Основне' is present
+    VERIFY that 'Контакти' is present
+    VERIFY that 'Ігор Ткач' is present
+
+DONE.

@@ -1,0 +1,25 @@
+@title: friends
+@context: Олена надсилає Андрієві заявку в друзі, Андрій її приймає.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Олена надсилає заявку
+    NAVIGATE to '{site}/#/search'
+    USE Auth.SignIn
+    SET {query} = Андрій Бондар
+    USE Search.Find
+    CLICK the 'Додати' button NEAR 'Андрій Бондар'
+    VERIFY that 'Заявку надіслано' is present
+    USE Auth.SignOut
+
+STEP 2: Андрій приймає
+    SET {user} = andriy
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/friends'
+    CLICK the 'Заявки' link
+    VERIFY that 'Хочуть дружити з вами' is present
+    CLICK the 'Прийняти' button NEAR 'Олена Коваль'
+    CLICK the 'Усі' link
+    VERIFY that 'Олена Коваль' is present
+
+DONE.

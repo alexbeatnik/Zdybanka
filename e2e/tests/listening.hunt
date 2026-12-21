@@ -1,0 +1,25 @@
+@title: listening
+@context: Ведуча створює спільний сеанс, додає музику та завершує його.
+@tags: regression, listening
+@import: * from '../lib/env.hunt'
+
+STEP 1: Сеанс у музиці
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio'
+    CLICK the 'Разом' link
+    CLICK the 'Створити сеанс' button
+    VERIFY that 'Спільна черга' is present
+    VERIFY that 'Запросити' is present
+
+STEP 2: Почати слухати
+    CLICK the 'Додати трек' button
+    CLICK the 'Ранкова кава' button
+    VERIFY that 'Ви керуєте відтворенням' is present
+
+STEP 3: Закрити сеанс
+    CLICK the 'Завершити' button
+    CLICK the 'Завершити' button NEAR 'Скасувати'
+    VERIFY that 'Створити сеанс' is present
+
+DONE.

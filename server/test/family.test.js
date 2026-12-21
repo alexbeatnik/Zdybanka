@@ -1,0 +1,111 @@
+import { before, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, form, file, gone } from './helpers.js';
+import { png } from './fixtures.js';
+import path from 'node:path';
+
+let server, admin, owner, guest, deliverReminders, q;
+before(async () => {
+  server = await startServer({ P2P: '0' });
+  admin = await server.register('ira', 'Ірина');
+  owner = await server.register('taras', 'Тарас');
+  guest = await server.register('olena', 'Олена');
+  await owner.post('/friends/' + guest.user.id);
+  await guest.post('/friends/' + owner.user.id);
+  ({ deliverReminders } = await import('../src/family-reminders.js'));
+  ({ q } = await import('../src/db.js'));
+});
+after(() => server.close());
+
+const create = async () => '/families/' + (await owner.post('/families', { title: 'Наш дім' })).body.id;
+const invite = (p) => owner.post(p + '/invite', { members: [guest.user.id] });
+const add = async (user, p, kind, title, extra = {}) => {
+  const res = await user.post(p + '/entries', { kind, title, ...extra });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  return res.body.id;
+};
+const notices = async (user, type) => (await user.get('/notifications')).body.items.filter((n) => n.type === type);
+
+test('доступ тільки після згоди, приховані дані та спільні покупки', async () => {
+  const p = await create();
+  assert.equal((await server.anon.get(p)).status, 401);
+  assert.equal((await admin.get(p)).status, 404);
+  assert.equal((await owner.post(p + '/invite', { members: [guest.user.id, admin.user.id] })).status, 403);
+  assert.deepEqual((await guest.get('/families')).body.items, []);
+  const list = await add(owner, p, 'list', 'Покупки');
+  await invite(p);
+  assert.equal((await notices(guest, 'family_invite')).length, 1);
+  assert.equal((await guest.get(p)).status, 404);
+  assert.equal((await guest.post(p + '/entries', { kind: 'link', title: 'Щось' })).status, 404);
+  assert.equal((await guest.post(p + '/join')).status, 200);
+  assert.equal((await notices(guest, 'family_invite')).length, 0);
+  assert.equal((await guest.post(p + '/invite', { members: [admin.user.id] })).status, 403);
+  const item = await add(guest, p, 'item', 'Яблука', { parent_id: list });
+  await owner.patch(p + '/entries/' + item, { done: true });
+  assert.equal((await guest.get(p)).body.entries.find((e) => e.id === item).done, 1);
+  const other = await create();
+  assert.equal((await owner.post(other + '/entries', { kind: 'item', title: 'З іншої родини', parent_id: list })).status, 404);
+  assert.equal((await guest.del(p + '/entries/' + list)).status, 403);
+  assert.equal((await guest.post(p + '/entries', { kind: 'link', title: 'X', url: 'javascript:void(0)' })).status, 400);
+  await add(guest, p, 'link', 'Мапа', { url: 'https://example.org' });
+  assert.equal((await guest.del(p)).status, 403);
+  await owner.del(p + '/entries/' + list);
+  assert.deepEqual((await guest.get(p)).body.entries.map((e) => e.kind), ['link']);
+  await guest.del(p + '/members/' + guest.user.id);
+  assert.equal((await guest.get(p)).status, 404);
+  await owner.del(p);
+  await owner.del(other);
+});
+
+test('нагадування за розкладом, повторний запуск, перенесення, вихід і скасування', async () => {
+  const p = await create();
+  await invite(p);
+  const starts = 1900000000;
+  const id = await add(owner, p, 'event', 'Вечеря', { starts, lead: 15 });
+  const target = p + '/entries/' + id;
+  assert.equal(deliverReminders(starts - 901), 0);
+  await guest.post(p + '/join');
+  assert.equal(deliverReminders(starts - 900), 2);
+  assert.equal(deliverReminders(starts - 800), 0);
+  const notice = (await notices(guest, 'family_reminder'))[0];
+  assert.equal(notice.object_id, id);
+  assert.equal('/families/' + notice.family_id, p);
+  assert.equal((await notices(admin, 'family_reminder')).length, 0);
+  assert.equal((await guest.patch(target, { starts: starts + 900 })).status, 403);
+  await owner.patch(target, { starts: starts + 900 });
+  assert.equal((await notices(guest, 'family_reminder')).length, 0);
+  assert.equal(deliverReminders(starts), 2);
+  await owner.del(p + '/members/' + guest.user.id);
+  assert.equal((await notices(guest, 'family_reminder')).length, 0);
+  await owner.del(target);
+  assert.equal((await notices(owner, 'family_reminder')).length, 0);
+  await owner.del(p);
+});
+
+test('сімейні фото закриті навіть за прямим посиланням, після вилучення доступ зникає', async () => {
+  const p = await create();
+  const album = await add(owner, p, 'album', 'Свято');
+  const url = p + '/albums/' + album;
+  const bytes = png(48, 32);
+  const upload = () => form({ photos: file('фото.png', bytes, 'image/png') });
+  await invite(p);
+  assert.equal((await guest.post(url, upload())).status, 404);
+  await guest.post(p + '/join');
+  const response = await guest.post(url, upload());
+  assert.equal(response.status, 201);
+  const id = response.body.ids[0];
+  const photo = p + '/photos/' + id;
+  const rel = q.val('SELECT file FROM family_entries WHERE id = ?', id);
+  assert.equal((await fetch(server.base + '/media/' + rel)).status, 404);
+  assert.equal((await server.anon.get(photo)).status, 401);
+  assert.equal((await admin.get(photo)).status, 404);
+  const image = await fetch(server.base + '/api' + photo, { headers: { Authorization: 'Bearer ' + owner.token } });
+  assert.match(image.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
+  assert.deepEqual((await owner.get(url)).body.items, [{ id, author_id: guest.user.id }]);
+  assert.equal((await admin.get('/users/' + guest.user.id + '/photos')).body.count, 0);
+  await owner.del(p + '/members/' + guest.user.id);
+  assert.equal((await guest.get(photo)).status, 404);
+  await owner.del(p);
+  assert.ok(await gone(path.join(server.dataDir, 'uploads', rel)));
+});

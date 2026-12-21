@@ -1,0 +1,23 @@
+services:
+  zdybanka:
+    build: .
+    container_name: zdybanka
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+      # папки з відео й музикою (з комп’ютера, USB чи NAS); в адмінці вказується шлях праворуч:
+      # - /mnt/nas/video:/nas/video:ro
+      # - /mnt/nas/music:/nas/music:ro
+    environment:
+      SITE_NAME: Здибанка
+      # REGISTRATION: closed      # нових людей додає лише адміністратор
+      # VIDEO_RES: 360            # 360p; 480 чи 720 — чіткіше, але важче
+      # VIDEO_CRF: 28             # якість відео (менше — краще й важче)
+      # AUDIO_BITRATE: 128k       # бітрейт музики після стиснення
+      # LIBRARY_CACHE_GB: 20      # місце під копії файлів з диска, перетворені для браузера
+      # MEDIA_COMPRESS: "0"       # вимкнути стиснення відео й аудіо
+      # TELEGRAM: "0"             # не забирати новини з Telegram-каналів
+      # TG_INTERVAL_MIN: 60       # як часто перевіряти канали, хв
+      # TG_KEEP_DAYS: 7           # скільки днів тримати новини (поширені лишаються)

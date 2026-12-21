@@ -1,0 +1,20 @@
+@title: desktop offline
+@context: Сервер вимкнено (e2e/desktop.mjs зупиняє його й перезавантажує вікно): застосунок відкривається в офлайн-режимі зі збереженим.
+@tags: desktop
+
+STEP 1: Без сервера — лише збережене
+    VERIFY that 'Немає зв’язку з сервером' is present
+    VERIFY that 'Офлайн' is present
+    VERIFY that 'Стрічка' is NOT present
+    CLICK the 'Музика 2' link
+    VERIFY that 'Без бою' is present
+    CLICK the 'Слухати все' button
+
+STEP 2: Збережене відео
+    CLICK the 'Відео 1' link
+    CLICK the 'Літо в Карпатах' link
+    VERIFY that 'Видалити з комп’ютера' is present
+    VERIFY that '360p' is present
+    VERIFY that 'Відкрити на сервері' is NOT present
+
+DONE.

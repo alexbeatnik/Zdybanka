@@ -1,0 +1,40 @@
+@title: bookmarks
+@context: Олена зберігає допис, переносить його до колекції та знаходить за текстом.
+@tags: regression, bookmarks
+@import: * from '../lib/env.hunt'
+
+STEP 1: Зберегти допис
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/bookmarks'
+    VERIFY that 'Зберігайте дописи на потім' is present
+    CLICK the 'Перейти до стрічки' link
+    CLICK the 'Мої дописи' button
+    VERIFY that 'Повернулась із Карпат!' is present
+    CLICK the 'Закладка' button NEAR 'Повернулась із Карпат!'
+    VERIFY that 'Додано в закладки' is present
+    NAVIGATE to '{site}/#/bookmarks'
+    CLICK the 'До колекції' button
+    FILL 'Назва колекції' field with 'Подорожі'
+    CLICK the 'Перемістити' button NEAR 'Скасувати'
+    VERIFY that 'Збережено в «Подорожі»' is present
+
+STEP 2: Знайти в колекції
+    CLICK the 'Колекція Подорожі, 1 допис' link
+    VERIFY that 'Перейменувати колекцію' is present
+    FILL 'Пошук у закладках' field with 'КАРПАТ'
+    PRESS Enter
+    VERIFY that 'Скинути пошук' is present
+    VERIFY that 'Повернулась із Карпат!' is present
+
+STEP 3: Виправити запит без втрати колекції
+    FILL 'Пошук у закладках' field with 'Австралія'
+    PRESS Enter
+    VERIFY that 'Збігів немає' is present
+    CLICK the 'Змінити запит' button
+    FILL 'Пошук у закладках' field with 'Карпат'
+    PRESS Enter
+    VERIFY that 'Повернулась із Карпат!' is present
+    VERIFY that 'Перейменувати колекцію' is present
+
+DONE.

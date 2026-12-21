@@ -1,0 +1,20 @@
+@title: delete_post
+@context: Людина публікує допис і видаляє його, підтвердивши у вікні.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Опублікувати
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    SET {text} = Цей допис зараз зникне
+    USE Feed.Post
+
+STEP 2: Видалити з підтвердженням
+    CLICK the 'Дії з дописом' button NEAR '{text}'
+    CLICK the 'Видалити допис' menuitem
+    VERIFY that 'Видалити цей допис?' is present
+    CLICK the 'Видалити' button NEAR 'Видалити цей допис?'
+    VERIFY that 'Допис видалено' is present
+    VERIFY that '{text}' is NOT present
+
+DONE.

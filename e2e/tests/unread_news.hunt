@@ -1,0 +1,41 @@
+@title: unread_news
+@context: Олена гортає новини каналу «Читанка» — прогорнуті стають прочитаними, і лічильник «Непрочитані» меншає. Потім, як власниця пристрою, вмикає «Видаляти прочитані»: прочитане зникає з пристрою. Файл названо так, щоб він ішов після share.hunt — той ділиться новиною, яку тут могли б стерти.
+@tags: regression, news_ui
+@import: * from '../lib/env.hunt'
+
+STEP 1: Канал із шістьма непрочитаними
+    NAVIGATE to '{site}/#/news'
+    USE Auth.SignIn
+    CLICK the 'Читанка' link NEAR 'Усі'
+    VERIFY that 'Шоста довга новина Читанки' is present
+    VERIFY that 'Непрочитані 6' is present
+
+STEP 2: Прогорнуте — прочитане
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    WAIT 2
+    VERIFY that 'Непрочитані 6' is NOT present
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    SCROLL DOWN
+    WAIT 3
+    VERIFY that 'Непрочитані 0' is present
+
+STEP 3: Видаляти прочитані
+    Check the checkbox for 'Видаляти прочитані'
+    VERIFY that 'Видаляти прочитані новини?' is present
+    CLICK the 'Видаляти' button
+    VERIFY that 'Видалено' is present
+    VERIFY that 'Свіжих новин поки немає' is present
+    VERIFY that 'Шоста довга новина Читанки' is NOT present
+
+STEP 4: Вимкнути знову
+    Uncheck the checkbox for 'Видаляти прочитані'
+    VERIFY that 'Прочитані новини більше не видаляються' is present
+
+DONE.

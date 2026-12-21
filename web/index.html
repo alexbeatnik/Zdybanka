@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- виконується лише код із файлів застосунку: текст людей, навіть якби десь не екранувався, скриптом не стане.
+       Адреса сервера в застосунках будь-яка, тому картинки, відео й запити — на будь-який хост -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: data: blob:; media-src 'self' http: https: data: blob:; font-src 'self' data:; connect-src 'self' http: https: ws: wss: data: blob:; manifest-src 'self'; form-action 'self'; base-uri 'none'">
+  <title>Здибанка</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#f3f6f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/early.js"></script>
+  <script src="config.js"></script>
+  <script src="js/lang.js"></script>
+</head>
+<body>
+  <div id="app"><div class="boot"><img class="brand_mark" src="img/favicon.svg" alt="Здибанка"></div></div>
+  <div id="notifiers" aria-live="polite"></div>
+  <div id="modal_root"></div>
+  <noscript>Для роботи Здибанки потрібен JavaScript. Zdybanka needs JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

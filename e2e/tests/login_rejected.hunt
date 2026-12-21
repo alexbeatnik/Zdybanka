@@ -1,0 +1,17 @@
+@title: login rejected
+@context: Неправильний пароль не пускає й пояснює чому.
+@tags: regression, preferences
+@import: * from '../lib/env.hunt'
+
+STEP 1: Спробувати неправильний пароль
+    NAVIGATE to '{site}/'
+    FILL 'Логін' field with '{user}'
+    FILL 'Пароль' field with 'not-the-password'
+    CLICK the 'Показати пароль' button
+    VERIFY that 'Приховати пароль' is present
+    CLICK the 'Приховати пароль' button
+    CLICK the 'Увійти' button
+    VERIFY that 'Неправильний логін або пароль' is present
+    VERIFY that 'Що у вас нового?' is NOT present
+
+DONE.

@@ -1,0 +1,10 @@
+@title: desktop back online
+@context: Сервер знову ввімкнено: кнопка «Підключитися» повертає звичайний застосунок.
+@tags: desktop
+
+STEP 1: Підключитися знову
+    CLICK the 'Підключитися' button
+    VERIFY that 'Стрічка' is present
+    VERIFY that 'Немає зв’язку з сервером' is NOT present
+
+DONE.

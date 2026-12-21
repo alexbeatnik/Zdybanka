@@ -1,0 +1,25 @@
+@title: admin
+@context: Адміністратор (Олена — перша в демо-даних) додає нову людину, і та може увійти.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Додати людину
+    NAVIGATE to '{site}/#/admin'
+    USE Auth.SignIn
+    VERIFY that 'Люди' is present
+    CLICK the 'Додати' button
+    FILL 'Ім’я' field with 'Оксана'
+    FILL 'Прізвище' field with 'Лисенко'
+    FILL 'Логін' field with 'oksana'
+    FILL 'Пароль' field with 'oksana123'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    VERIFY that 'Оксана Лисенко' is present
+    USE Auth.SignOut
+
+STEP 2: Нова людина входить
+    SET {user} = oksana
+    SET {password} = oksana123
+    USE Auth.SignIn
+    VERIFY that 'Оксана Лисенко' is present
+
+DONE.

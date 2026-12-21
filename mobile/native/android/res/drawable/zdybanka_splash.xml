@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заставка під час запуску: логотип посередині, фон — як у екрана «Запускаємо Здибанку…» (www/). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#F4F6F3" />
+    </item>
+    <item
+        android:width="96dp"
+        android:height="96dp"
+        android:drawable="@drawable/zdybanka_logo"
+        android:gravity="center" />
+</layer-list>

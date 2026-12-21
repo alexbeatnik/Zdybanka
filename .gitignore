@@ -1,0 +1,28 @@
+node_modules/
+data/
+.DS_Store
+*.log
+.env
+
+# mobile build output
+mobile/node_modules/
+mobile/www/
+mobile/android/
+mobile/ios/
+mobile/node-bin/
+mobile/.bundle/
+mobile/dist/
+
+# ключі підпису
+*.jks
+*.p12
+*.keystore
+
+# UI-тести Manul
+e2e/reports/
+e2e/screenshots/
+
+# застосунок для комп’ютера (Electron)
+desktop/node_modules/
+desktop/bundle/
+desktop/dist/

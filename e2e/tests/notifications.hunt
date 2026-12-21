@@ -1,0 +1,41 @@
+@title: notifications
+@context: Андрій вподобує й коментує допис Олени, Олена бачить це у сповіщеннях.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Олена публікує допис
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    SET {text} = Хто позичить драбину на вихідні?
+    USE Feed.Post
+    USE Auth.SignOut
+
+STEP 2: Андрій вподобує й коментує
+    SET {user} = andriy
+    USE Auth.SignIn
+    SET {query} = Олена Коваль
+    NAVIGATE to '{site}/#/search'
+    USE Search.Find
+    CLICK the 'Олена Коваль' link
+    CLICK the 'Подобається' button NEAR '{text}'
+    CLICK the 'Коментувати' button NEAR '{text}'
+    FILL 'Написати коментар…' field with 'Моя в гаражі, заходь'
+    CLICK the 'Надіслати коментар' button
+    VERIFY that 'Моя в гаражі, заходь' is present
+    USE Auth.SignOut
+
+STEP 3: Олена бачить сповіщення
+    SET {user} = olena
+    USE Auth.SignIn
+    CLICK the 'Сповіщення' link ON HEADER
+    VERIFY that 'Андрій Бондар вподобав ваш допис' is present
+    VERIFY that 'Моя в гаражі, заходь' is present
+
+STEP 4: Фільтри подій
+    CLICK the 'Реакції' link
+    VERIFY that 'Андрій Бондар вподобав ваш допис' is present
+    VERIFY that 'Моя в гаражі, заходь' is NOT present
+    CLICK the 'Обговорення' link
+    VERIFY that 'Моя в гаражі, заходь' is present
+
+DONE.

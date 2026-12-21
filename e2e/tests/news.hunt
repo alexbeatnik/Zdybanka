@@ -1,0 +1,38 @@
+@title: news
+@context: Олена читає новини з Telegram-каналів, перемішує їх, відбирає один канал і додає його у стрічку — його новини з’являються в стрічці. Канали підставляє e2e/server.mjs, без інтернету.
+@tags: smoke, news_ui
+@import: * from '../lib/env.hunt'
+
+STEP 1: Усі новини разом
+    NAVIGATE to '{site}/#/news'
+    USE Auth.SignIn
+    VERIFY that 'Telegram-канали · оновлюються щогодини' is present
+    VERIFY that 'Футбольний турнір у суботу' is present
+    VERIFY that 'не буде гарячої води' is present
+
+    CLICK the 'Режим читання' button
+    CLICK the 'Збільшити текст' button
+    VERIFY that '20 пкс' is present
+    CLICK the 'Режим читання' button
+
+STEP 2: Вперемішку й знову спершу нові
+    VERIFY that 'Показати новини в іншому випадковому порядку' is NOT present
+    CLICK the 'Випадково' button
+    VERIFY that 'Показати новини в іншому випадковому порядку' is present
+    CLICK the 'Показати новини в іншому випадковому порядку' button
+    VERIFY that 'Футбольний турнір у суботу' is present
+    CLICK the 'Спершу нові' button
+    VERIFY that 'Показати новини в іншому випадковому порядку' is NOT present
+
+STEP 3: Лише один канал
+    CLICK the 'Новини двору' link NEAR 'Усі'
+    VERIFY that 'Новий графік вивезення сміття' is present
+    VERIFY that 'Футбольний турнір у суботу' is NOT present
+
+STEP 4: У стрічку — новини каналу йдуть і в стрічку
+    CLICK the 'У стрічку' button NEAR 'Новини двору'
+    VERIFY that 'У стрічці' is present
+    CLICK the 'Стрічка' link
+    VERIFY that 'Новий графік вивезення сміття' is present
+
+DONE.

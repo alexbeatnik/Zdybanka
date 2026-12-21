@@ -1,0 +1,16 @@
+@title: updates
+@context: На GitHub з’явився новіший реліз. Адміністратор (Олена) питає про нього в налаштуваннях і бачить, де його взяти. Відповідь GitHub підмінено.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Новіший реліз є
+    MOCK GET 'https://api.github.com/repos/alexbeatnik/Zdybanka/releases/latest' with '{fixtures}/release.json'
+    NAVIGATE to '{site}/#/settings'
+    USE Auth.SignIn
+    VERIFY that 'Oleksii Poliakov' is present
+    VERIFY that 'github.com/alexbeatnik/Zdybanka' is present
+    CLICK the 'Перевірити оновлення' button
+    VERIFY that 'Є нова версія 99.1.0' is present
+    VERIFY that 'Що нового' is present
+
+DONE.

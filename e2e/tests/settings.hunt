@@ -1,0 +1,28 @@
+@title: settings
+@context: Людина змінює тему й акцентний колір; вибір зберігається після повторного входу.
+@tags: regression, preferences
+@import: * from '../lib/env.hunt'
+
+STEP 1: Обрати темну тему й фіалковий колір
+    NAVIGATE to '{site}/#/settings'
+    USE Auth.SignIn
+    VERIFY that 'Акцентний колір' is present
+    CLICK the 'Темна' radio
+    CLICK the 'Фіалковий' radio
+    VERIFY that 'Темна' radio is checked
+    VERIFY that 'Збережено' is present
+
+STEP 2: Вибір зберігся на сервері
+    USE Auth.SignOut
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/settings'
+    VERIFY that 'Темна' radio is checked
+    VERIFY that 'Фіалковий' radio is checked
+
+STEP 3: Розрізняти сеанси та приєднані пристрої
+    CLICK the 'Пристрої' button
+    VERIFY that 'Активні сеанси' is present
+    VERIFY that 'цей сеанс' is present
+    VERIFY that 'Мої пристрої' is present
+
+DONE.

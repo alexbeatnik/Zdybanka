@@ -1,0 +1,20 @@
+@title: track_list
+@context: Знайти трек поза першими видимими рядками й змінити запит без переходу на іншу сторінку.
+@tags: regression, track_list
+@import: * from '../lib/env.hunt'
+
+STEP 1: Пошук у довгому списку
+    MOCK GET '/api/audio?user_id=1*' with '{fixtures}/track_list.json'
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio'
+    VERIFY that 'Мелодія 12' is present
+    FILL 'Пошук у списку' field with 'мелодія 95'
+    VERIFY that 'Мелодія 95' is present
+    VERIFY that 'Мелодія 12' is NOT present
+    FILL 'Пошук у списку' field with 'невідомий виконавець'
+    VERIFY that 'Нічого не знайдено' is present
+    FILL 'Пошук у списку' field with 'Мелодія 22'
+    VERIFY that 'Мелодія 22' is present
+
+DONE.

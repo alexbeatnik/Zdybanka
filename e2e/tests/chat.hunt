@@ -1,0 +1,29 @@
+@title: chat
+@context: Олена пише Тарасові з його профілю, Тарас бачить повідомлення у своїх розмовах.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+
+STEP 1: Олена відкриває профіль Тараса й пише
+    NAVIGATE to '{site}/#/search'
+    USE Auth.SignIn
+    SET {query} = Тарас Шевчук
+    USE Search.Find
+    CLICK the 'Тарас Шевчук' link
+    CLICK the 'Написати' link
+    SET {message} = Привіт! Це повідомлення від Manul
+    USE Chats.Send
+    USE Auth.SignOut
+
+STEP 2: Тарас отримує повідомлення
+    SET {user} = taras
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/chat'
+    CLICK the 'Непрочитані' button
+    VERIFY that 'Олена Коваль' is present
+    FILL 'Пошук розмов' field with 'Невідомий співрозмовник'
+    VERIFY that 'Розмов не знайдено' is present
+    CLICK the 'Скинути фільтри' button
+    CLICK the 'Олена Коваль' link
+    VERIFY that 'Привіт! Це повідомлення від Manul' is present
+
+DONE.

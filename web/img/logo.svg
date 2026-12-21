@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 100" data-background="#073d40">
+  <title>Здибанка</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      path:first-of-type { fill: #70f2cc; }
+      path:nth-of-type(2) { fill: #ffad53; }
+    }
+  </style>
+  <path fill="#00756e" fill-rule="evenodd" d="M0 0H62C78 0 89 10 89 24C89 33 85 39 78 43C87 47 92 54 92 64C92 79 80 89 63 89H30L10 100V89H0V69H61C67 69 70 66 70 61C70 56 67 53 61 53H36L51 35H60C65 35 68 32 68 27C68 23 65 20 60 20H0Z"/>
+  <path fill="#ec692a" fill-rule="evenodd" d="M4 29L31 44.5L4 60Z"/>
+</svg>

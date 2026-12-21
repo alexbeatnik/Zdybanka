@@ -1,0 +1,34 @@
+@title: desktop own server
+@context: Цей комп’ютер — сервер: застосунок сам запускає сервер Здибанки на вибраному порту, перший користувач стає власником пристрою, у налаштуваннях — адреса для інших пристроїв.
+@tags: desktop
+@var: {own_port} = 3196
+
+STEP 1: Запустити сервер на цьому комп’ютері
+    CLICK the 'Налаштування' link
+    CLICK the 'Змінити сервер' button
+    FILL 'Порт сервера' field with '{own_port}'
+    CLICK the 'Запустити сервер тут' button
+    VERIFY that 'стане його власником' is present
+
+STEP 2: Перший користувач
+    FILL 'Ім’я' field with 'Олексій'
+    SELECT 'чоловіча' from the 'Стать' dropdown
+    FILL 'Придумайте логін' field with 'oleksii'
+    FILL 'Придумайте пароль' field with 'test1234'
+    CLICK the 'Зареєструватися' button
+    VERIFY that 'Стрічка' is present
+
+STEP 3: Адреса для телефонів та інших комп’ютерів
+    CLICK the 'Налаштування' link
+    VERIFY that 'Сервер на цьому комп’ютері' is present
+    VERIFY that 'Сервер працює.' is present
+    VERIFY that 'Адміністрування' is present
+    CLICK the 'Журнал сервера' button
+    VERIFY that 'Здибанка: сервер запущено.' is present
+    CLICK the 'Закрити' button
+
+STEP 4: Збережене з попереднього сервера нікуди не зникло
+    CLICK the 'Збережене' link
+    VERIFY that 'Без бою' is present
+
+DONE.

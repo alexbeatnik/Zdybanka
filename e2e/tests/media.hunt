@@ -1,0 +1,22 @@
+@title: media
+@context: Людина створює альбом і завантажує фото, потім завантажує трек у музику. Файли генерує e2e/run.mjs.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Новий альбом із фото
+    NAVIGATE to '{site}/#/albums/1'
+    USE Auth.SignIn
+    CLICK the 'Новий альбом' button
+    FILL 'Назва' field with 'Літо на дачі'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    VERIFY that 'Літо на дачі' is present
+    UPLOAD '{fixtures}/sunset.png' to 'Додати фото'
+    VERIFY that 'Завантажено 1 фото' is present
+
+STEP 2: Трек у музику
+    NAVIGATE to '{site}/#/audio'
+    UPLOAD '{fixtures}/Manul - Тестова мелодія.wav' to 'Завантажити'
+    VERIFY that 'Тестова мелодія' is present
+    VERIFY that 'Слухати все' is present
+
+DONE.

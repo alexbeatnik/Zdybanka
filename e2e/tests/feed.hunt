@@ -1,0 +1,52 @@
+@title: feed
+@context: Олена відбирає дописи з медіа, розгортає фото і відповідає на коментар у своїй стрічці.
+@tags: regression, feed
+@import: * from '../lib/env.hunt'
+
+STEP 1: Перейти від дописів друзів до медіа
+    NAVIGATE to '{site}/#/feed'
+    USE Auth.SignIn
+    CLICK the 'Друзі у стрічці' button
+    VERIFY that 'Буду! Принесу термос з чаєм.' is present
+    CLICK the 'Медіа у стрічці' button
+    VERIFY that 'Повернулась із Карпат!' is present
+    VERIFY that 'Буду! Принесу термос з чаєм.' is NOT present
+
+STEP 2: Відкрити фото й повернутися до допису
+    CLICK the 'Відкрити фото' link NEAR 'Повернулась із Карпат!'
+    VERIFY that 'Світанок над Говерлою' is present
+    CLICK the 'Збільшити' button
+    PRESS Escape
+    VERIFY that 'Повернулась із Карпат!' is present
+
+STEP 3: Скасувати відповідь
+    CLICK the 'Мої дописи' button
+    CLICK the 'Відповісти' button NEAR 'Неймовірно красиво!'
+    VERIFY that 'Відповідь · Марія Мельник' is present
+    CLICK the 'Скасувати відповідь' button
+    VERIFY that 'Відповідь · Марія Мельник' is NOT present
+
+STEP 4: Вибрати реакцію клавіатурою і прибрати її
+    CLICK the 'Обрати реакцію' button NEAR 'Повернулась із Карпат!'
+    PRESS ArrowLeft
+    PRESS Enter
+    VERIFY that 'Прибрати реакцію «Вогонь»' is present
+    CLICK the 'Прибрати реакцію «Вогонь»' button
+    VERIFY that 'Прибрати реакцію «Вогонь»' is NOT present
+
+STEP 5: Згорнути й розгорнути обговорення без втрати чернетки
+    FILL 'Написати коментар…' field NEAR 'Неймовірно красиво!' with 'Плануємо нову зустріч'
+    CLICK the 'Надіслати коментар' button NEAR 'Неймовірно красиво!'
+    VERIFY that 'Плануємо нову зустріч' is present
+    CLICK the 'Показати всі 4 коментарі' button
+    VERIFY that 'Я з вами!' is present
+    CLICK the 'Відповісти' button NEAR 'Я з вами!'
+    FILL 'Написати коментар…' field NEAR 'Відповідь · Тарас Шевчук' with 'Будемо раді'
+    CLICK the 'Емодзі для коментаря' button NEAR 'Відповідь · Тарас Шевчук'
+    PRESS Enter
+    CLICK the 'Згорнути обговорення' button
+    VERIFY that 'Відповідь · Тарас Шевчук' is present
+    CLICK the 'Надіслати коментар' button NEAR 'Відповідь · Тарас Шевчук'
+    VERIFY that 'Тарас, Будемо раді😊' is present
+
+DONE.

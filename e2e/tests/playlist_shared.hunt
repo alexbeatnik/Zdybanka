@@ -1,0 +1,31 @@
+@title: playlist_shared
+@context: Олена запрошує друга. Після вступу Тарас може додати трек.
+@tags: regression, playlist_shared
+@import: * from '../lib/env.hunt'
+
+STEP 1: Запросити друга
+    NAVIGATE to '{site}/#/audio'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio?view=playlists'
+    CLICK the 'Створити' button
+    FILL 'Назва плейлиста' field with 'Музика для подорожі'
+    CLICK the 'Створити' button NEAR 'Скасувати'
+    CLICK the 'Учасники · 1' button
+    CLICK the 'Запросити друзів' button
+    CLICK 'Тарас Шевчук'
+    CLICK the 'Запросити' button NEAR 'Скасувати'
+    VERIFY that 'Запрошення надіслано' is present
+    USE Auth.SignOut
+
+STEP 2: Прийняти запрошення та змінити плейлист
+    SET {user} = taras
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/audio?view=playlists'
+    VERIFY that 'Музика для подорожі' is present
+    CLICK the 'Приєднатися' button
+    VERIFY that 'Учасники · 2' is present
+    CLICK the 'Додати трек' button
+    CLICK the 'Ранкова кава' button
+    VERIFY that 'Слухати все' is present
+
+DONE.

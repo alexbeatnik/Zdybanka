@@ -1,0 +1,8 @@
+@page: Search
+@context: Пошук людей у мережі.
+@export: Find
+
+STEP Find:
+    FILL 'Пошук людей' field with '{query}'
+    PRESS Enter
+    VERIFY that '{query}' is present

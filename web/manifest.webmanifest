@@ -1,0 +1,14 @@
+{
+  "name": "Здибанка",
+  "short_name": "Здибанка",
+  "description": "Домашня соціальна мережа",
+  "lang": "uk",
+  "start_url": "./#/feed",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f8",
+  "theme_color": "#f3f6f8",
+  "icons": [
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

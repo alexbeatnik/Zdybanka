@@ -1,0 +1,97 @@
+{
+  "name": "zdybanka-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Застосунок «Здибанка» для комп’ютера (Electron): той самий веб-клієнт, збереження відео й музики офлайн і, за бажанням, сам сервер — тоді цей комп’ютер стає домашнім сервером.",
+  "type": "module",
+  "main": "main.mjs",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/alexbeatnik/Zdybanka",
+  "author": "Oleksii Poliakov",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "bundle": "node scripts/bundle.mjs",
+    "icons": "electron scripts/icons.mjs",
+    "dist": "npm run bundle && electron-builder",
+    "dist:mac": "npm run bundle && electron-builder --mac",
+    "dist:win": "npm run bundle && electron-builder --win",
+    "dist:linux": "npm run bundle && electron-builder --linux"
+  },
+  "dependencies": {
+    "bonjour-service": "^1.4.4",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "multicast-dns": "^7.2.5",
+    "smb3-client": "0.2.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "net.zdybanka.desktop",
+    "productName": "Здибанка",
+    "artifactName": "Zdybanka-${version}-${arch}.${ext}",
+    "afterPack": "scripts/after-pack.cjs",
+    "files": [
+      "main.mjs",
+      "server-host.mjs",
+      "tool-path.mjs",
+      "preload.cjs",
+      "voice-preload.cjs",
+      "offline-store.js",
+      "i18n.mjs",
+      "locales/*.mjs",
+      "bundle/**/*",
+      "build/icon.png",
+      "build/icon-dark.png",
+      "build/dock.png",
+      "build/dock-dark.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "extraResources": [
+        {
+          "from": "build/mac-lang",
+          "to": "."
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Щоб записувати голосові повідомлення у чаті.",
+        "NSLocalNetworkUsageDescription": "Здибанка шукає друзів у тій самій мережі Wi‑Fi, обмінюється з ними новинами й відкриває фільми та музику з вашого мережевого диска.",
+        "NSBonjourServices": [
+          "_zdybanka._tcp",
+          "_freetter._tcp"
+        ]
+      },
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Zdybanka-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Network",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "maintainer": "Oleksii Poliakov"
+    }
+  }
+}

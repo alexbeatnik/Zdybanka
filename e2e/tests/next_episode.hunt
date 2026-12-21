@@ -1,0 +1,57 @@
+@title: next_episode
+@context: Кнопка в плеєрі переходить до наступної серії свого серіалу чи до наступного відео в папці диска, а те, з якого пішли, стає переглянутим, хоч його й не додивилися, і отримує галочку (вона тримається 30 днів — це перевіряють тести сервера). Файли генерує e2e/run.mjs; «Казка 2» — заглушка.
+@tags: regression, video
+@import: * from '../lib/env.hunt'
+
+STEP 1: Дві серії свого серіалу
+    NAVIGATE to '{site}/#/videos'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/videos'
+    CLICK the 'Завантажити' button
+    UPLOAD '{fixtures}/Manul - Кліп.mp4' to 'Файл'
+    FILL 'Назва' field with 'Мандри S01E01'
+    CLICK the 'Завантажити' button NEAR 'Скасувати'
+    VERIFY that 'Сезон 1 · Серія 1' is present
+    VERIFY that 'Наступна серія' is NOT present
+    NAVIGATE to '{site}/#/videos'
+    CLICK the 'Завантажити' button
+    UPLOAD '{fixtures}/Manul - Кліп.mp4' to 'Файл'
+    FILL 'Назва' field with 'Мандри S01E02'
+    CLICK the 'Завантажити' button NEAR 'Скасувати'
+    VERIFY that 'Сезон 1 · Серія 2' is present
+
+STEP 2: Наступна серія — з плеєра
+    NAVIGATE to '{site}/#/videos?filter=done'
+    VERIFY that 'Мандри S01E01' is NOT present
+    NAVIGATE to '{site}/#/videos'
+    CLICK the 'Мандри S01E01' link
+    VERIFY that 'Сезон 1 · Серія 1' is present
+    CLICK the 'Наступна серія' button
+    VERIFY that 'Наступна серія' is NOT present
+    VERIFY that 'Сезон 1 · Серія 2' is present
+    NAVIGATE to '{site}/#/videos?filter=done'
+    VERIFY that 'Мандри S01E01' is present
+    VERIFY that 'Переглянуто' is present
+
+STEP 3: Наступне відео в папці
+    NAVIGATE to '{site}/#/videos?tab=disk'
+    CLICK the 'Ще відео' link
+    CLICK the 'Казки' link
+    VERIFY that 'переглянуто' is NOT present
+    CLICK the 'Казка 1' link
+    VERIFY that '1 із 2' is present
+    CLICK the 'Наступне відео в папці' button
+    VERIFY that '2 із 2' is present
+    VERIFY that 'Казка 1 — переглянуто' is present
+    CLICK the 'Казки' link
+    VERIFY that 'переглянуто' is present
+    NAVIGATE to '{site}/#/videos?tab=disk'
+    VERIFY that 'після «Казка 1»' is present
+
+STEP 4: «Продовжити дивитися» в папці серіалу
+    CLICK the 'Ще відео' link
+    VERIFY that 'Продовжити дивитися' is present
+    CLICK the 'Продовжити дивитися' link
+    VERIFY that '2 із 2' is present
+
+DONE.

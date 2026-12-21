@@ -1,0 +1,39 @@
+@title: disk_admin
+@context: Адміністратор (Олена) додає ще одну папку з відео з диска сервера: неправильний шлях не приймається, для адреси NAS з’являються логін і пароль, а NAS, якого немає в мережі, адмінка пояснює; додана папка з’являється у «Відео», а потім її прибирають.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Неправильний шлях
+    NAVIGATE to '{site}/#/admin'
+    USE Auth.SignIn
+    VERIFY that 'Відео, музика й фото з диска' is present
+    FILL 'Назва папки' field with 'Відео з телефона'
+    FILL 'Шлях до папки чи адреса NAS' field with '/немає/такої/папки'
+    CLICK the 'Додати папку' button
+    VERIFY that 'Папки не знайдено' is present
+
+STEP 2: Адреса NAS
+    FILL 'Шлях до папки чи адреса NAS' field with 'smb://nas-nemae.invalid/Video'
+    FILL 'Логін на NAS' field with 'olena'
+    CLICK the 'Додати папку' button
+    VERIFY that 'Не знайшли «nas-nemae.invalid» у мережі' is present
+
+STEP 3: Додати папку з відео
+    FILL 'Шлях до папки чи адреса NAS' field with '{nas}/Телефон'
+    SELECT 'Відео' from the 'Що в папці' dropdown
+    CLICK the 'Додати папку' button
+    VERIFY that 'Папку додано' is present
+
+STEP 4: Папка у «Відео»
+    NAVIGATE to '{site}/#/videos?tab=disk'
+    VERIFY that 'Фільми' is present
+    CLICK the 'Відео з телефона' link
+    VERIFY that 'Сторіз' is present
+
+STEP 5: Прибрати папку
+    NAVIGATE to '{site}/#/admin'
+    CLICK the 'Прибрати папку Відео з телефона' button
+    CLICK the 'Прибрати' button
+    VERIFY that 'Відео з телефона' is NOT present
+
+DONE.

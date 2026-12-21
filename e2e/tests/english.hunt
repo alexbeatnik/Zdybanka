@@ -1,0 +1,27 @@
+@title: english
+@context: Людина не читає українською: англійську вибирає ще до входу, а в налаштуваннях повертає українську.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+
+STEP 1: Англійська — ще на сторінці входу
+    NAVIGATE to '{site}'
+    CLICK the 'English' button
+    VERIFY that 'Welcome back' is present
+    VERIFY that 'З поверненням' is NOT present
+
+STEP 2: Вхід і помилка сервера — теж англійською
+    FILL 'Login' field with '{user}'
+    FILL 'Password' field with 'wrong-password'
+    PRESS Enter
+    VERIFY that 'Wrong login or password' is present
+    FILL 'Password' field with '{password}'
+    PRESS Enter
+    VERIFY that 'What’s new with you?' is present
+
+STEP 3: Українська повертається в налаштуваннях
+    NAVIGATE to '{site}/#/settings'
+    VERIFY that 'Accent colour' is present
+    SELECT 'Українська' from the 'Language · Мова' dropdown
+    VERIFY that 'Акцентний колір' is present
+
+DONE.
