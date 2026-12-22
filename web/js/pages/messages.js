@@ -348,7 +348,7 @@ export async function chatPage(ctx) {
         </div>
         <div class="im_pin" hidden></div>
         ${messageLog(html`
-          <div class="im_more_wrap">${hasMore ? html`<a class="im_more" role="button" tabindex="0">Попередні повідомлення</a>` : ''}</div>
+          <div class="im_more_wrap"><a class="im_more" role="button" tabindex="0"${hasMore ? '' : html` hidden`}>Попередні повідомлення</a></div>
           <div class="im_rows">${msgs.length ? renderAll(msgs, peer) : html`<div class="im_empty">Тут почнеться ваша розмова. Напишіть перше повідомлення 👋</div>`}</div>
         `)}
         ${peer.p2p ? html`<div class="im_p2p_note">${icon('wifi', 14)}<span>${p2pNote(peer)}</span></div>` : ''}
@@ -517,6 +517,14 @@ export async function chatPage(ctx) {
     }
   });
 
+  /** Намалювати показане наново; бульбашки файлів, що саме надсилаються, лишаються в кінці. */
+  const redraw = () => {
+    const sending = $$('.im_msg.pending', rows);
+    rows.innerHTML = String(renderAll(msgs, peer));
+    rows.append(...sending);
+    $('.im_more', ctx.el).hidden = !hasMore;
+    markRows(rows);
+  };
   const append = (m) => {
     if ($(`[data-mid="${m.id}"]`, rows)) return;
     $('.im_empty', rows)?.remove();
@@ -596,8 +604,7 @@ export async function chatPage(ctx) {
     }
   }));
   // сервер дотиснув відео чи аудіо — оновлюємо бульбашку (якщо його саме не дивляться)
-  ctx.onLeave(on('message_update', ({ message }) => {
-    if (message.peer_id !== peer.id) return;
+  const update = (message) => {
     if (pin?.id === message.id) pin = message;
     const i = msgs.findIndex((x) => x.id === message.id);
     if (i < 0) return;
@@ -612,9 +619,60 @@ export async function chatPage(ctx) {
     fresh.className = old.className;
     old.replaceWith(fresh);
     markRows(rows);
+  };
+  ctx.onLeave(on('message_update', ({ message }) => {
+    if (message.peer_id === peer.id) update(message);
   }));
+
+  /** Поки зв’язку не було, події не доходили: добираємо пропущене й звіряємо показане з тим, що на сервері. */
+  const catchUp = async () => {
+    const latest = await get(`/messages/${peer.id}`, { limit: 50, mark_read: 0 });
+    if (!ctx.alive()) return;
+    if (latest.pin?.id !== pin?.id) showPin(latest.pin);
+    const { items } = latest;
+    const first = items[0]?.id;
+    const last = items.at(-1)?.id;
+    const known = new Map(items.map((m) => [m.id, m]));
+    const same = (a, b) => JSON.stringify({ ...a, reactions: 0, is_read: 0 }) === JSON.stringify({ ...b, reactions: 0, is_read: 0 });
+    for (const m of [...msgs]) {
+      const now = known.get(m.id);
+      const row = $(`[data-mid="${m.id}"]`, rows);
+      if (!now) {
+        // сервер віддав цей проміжок уже без нього — видалили на іншому пристрої
+        if (m.id > first && m.id < last) {
+          form._remove(m.id);
+          row?.remove();
+        }
+        continue;
+      }
+      if (now.is_read && !m.is_read) {
+        m.is_read = now.is_read;
+        row?.classList.remove('unread');
+      }
+      if (JSON.stringify(now.reactions) !== JSON.stringify(m.reactions)) updateReactions(now);
+      if (!same(now, m)) update(now);
+    }
+    const missed = items.filter((m) => !msgs.some((x) => x.id === m.id));
+    if (!missed.length) return;
+    const end = msgs.at(-1)?.id || 0;
+    if (first > end && latest.has_more) {
+      // пропущено більше, ніж уміщує сторінка: між показаним і новим була б дірка — показуємо останнє
+      msgs = items;
+      hasMore = true;
+      redraw();
+      scrollDown();
+    } else if (missed[0].id > end) missed.forEach(append);
+    else {
+      msgs = [...msgs, ...missed].sort((a, b) => a.id - b.id);
+      redraw();
+      restick();
+    }
+    if (document.visibilityState === 'visible' && missed.some((m) => !m.out)) markRead();
+  };
+  ctx.onLeave(on('hello', () => catchUp().catch(() => {})));
   ctx.onLeave(on('messages_read', ({ peer_id: pid, reader_id: reader }) => {
     if (pid !== peer.id && reader !== peer.id) return;
+    for (const m of msgs) if (m.out === (reader === peer.id)) m.is_read = true; // інакше перемальоване знову стало б непрочитаним
     if (reader === peer.id) for (const el of $$('.im_msg.out.unread', rows)) el.classList.remove('unread');
     else for (const el of $$('.im_msg.in.unread', rows)) el.classList.remove('unread');
   }));
@@ -632,21 +690,27 @@ export async function chatPage(ctx) {
   document.addEventListener('visibilitychange', onVisible);
   ctx.onLeave(() => document.removeEventListener('visibilitychange', onVisible));
   // Вхідні вже прочитані сервером при відкритті — через мить знімаємо підсвітку
-  const initialUnread = $$('.im_msg.in.unread', rows);
-  setTimeout(() => { for (const el of initialUnread) el.classList.remove('unread'); }, 1500);
+  const initialUnread = msgs.filter((m) => !m.out && !m.is_read);
+  setTimeout(() => {
+    for (const m of initialUnread) {
+      m.is_read = true;
+      $(`[data-mid="${m.id}"]`, rows)?.classList.remove('unread');
+    }
+  }, 1500);
 
   $('.im_more_wrap', ctx.el).addEventListener('click', async (e) => {
     const a = e.target.closest('.im_more');
     if (!a) return;
     await busy(a, async () => {
-      const older = await get(`/messages/${peer.id}`, { before_id: msgs[0].id, limit: 50, mark_read: 0 });
+      // показаного могло й не лишитися (усе видалили) — тоді беремо найновіше
+      const older = await get(`/messages/${peer.id}`, { before_id: msgs[0]?.id, limit: 50, mark_read: 0 });
+      if (!ctx.alive()) return;
       const h = log.scrollHeight;
-      msgs = [...older.items, ...msgs];
+      const known = new Set(msgs.map((m) => m.id));
+      msgs = [...older.items.filter((m) => !known.has(m.id)), ...msgs];
       hasMore = older.has_more;
-      rows.innerHTML = String(renderAll(msgs, peer));
-      markRows(rows);
+      redraw();
       log.scrollTop = log.scrollHeight - h;
-      if (!hasMore) a.remove();
     });
   });
 }

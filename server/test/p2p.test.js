@@ -1140,6 +1140,42 @@ test('годинник на пристрої друга поспішає на 3 
   assert.ok(post.created_at <= Math.floor(Date.now() / 1000) + 1, 'допис не «з майбутнього»');
 });
 
+test('аватарка з готового фото доходить до друга, а видалили це фото — зникає і в нього', async () => {
+  const [na, nb] = await Promise.all([startNode('Аватарка-А'), startNode('Аватарка-Б')]);
+  const anna = await na.register('anna', 'Анна');
+  const bohdan = await nb.register('bohdan', 'Богдан');
+  await anna.post('/p2p/connect', { address: nb.base });
+  const { remoteOnB: annaId } = await befriend(anna, bohdan);
+  const avatar = async () => (await bohdan.get(`/users/${annaId}`)).body.avatar;
+
+  // 1. Фото з альбому: у журналі його не було
+  const album = (await anna.post('/albums', { title: 'Портрети' })).body;
+  const f = new FormData();
+  f.append('photos', file('me.png', png(32, 32, () => [40, 90, 160]), 'image/png'));
+  const photo = (await anna.post(`/albums/${album.id}/photos`, f)).body.items[0];
+  assert.equal((await anna.post(`/photos/${photo.id}/avatar`)).status, 200);
+  const first = await waitFor(avatar);
+
+  // 2. Фото з допису: у друга воно вже є — та сама фотографія, без копії
+  const post = (await anna.post('/wall', form({ text: 'Нова зачіска', photo: file('new.png', png(40, 30), 'image/png'), width: 40, height: 30 }))).body;
+  const onB = await waitFor(async () => (await bohdan.get(`/wall?owner_id=${annaId}`)).body.items[0]);
+  const photos = async () => (await bohdan.get(`/users/${annaId}`)).body.counters.photos;
+  const count = await photos();
+  await anna.post(`/photos/${post.photo.id}/avatar`);
+  const second = await waitFor(async () => {
+    const a = await avatar();
+    return a !== first && a;
+  });
+  assert.equal(second, onB.photo.url);
+  assert.equal(await photos(), count);
+
+  // 3. Знову фото з альбому, а тоді фото видалено
+  await anna.post(`/photos/${photo.id}/avatar`);
+  await waitFor(async () => (await avatar()) === first);
+  assert.equal((await anna.del(`/photos/${photo.id}`)).status, 200);
+  await waitFor(async () => (await avatar()) === null);
+});
+
 test('обкладинка й закріплений допис доходять до друга; прибрані — зникають і в нього', async () => {
   const [na, nb] = await Promise.all([startNode('Обкладинка-А'), startNode('Обкладинка-Б')]);
   const anna = await na.register('anna', 'Анна');

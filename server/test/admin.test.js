@@ -1,5 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
 import fs from 'node:fs';
 import { startServer, form, file, gone } from './helpers.js';
 import { png } from './fixtures.js';
@@ -56,6 +58,27 @@ test('скинути пароль: старі сеанси закривають�
   assert.equal((await admin.post(`/admin/users/${id}/password`, { password: 'reset-123' })).status, 200);
   assert.equal((await taras.get('/me')).status, 401);
   await srv.login('taras', 'reset-123');
+});
+
+test('скинути пароль: відкрите з’єднання закривається одразу', async () => {
+  const taras = await srv.login('taras', 'reset-123');
+  const ws = new WebSocket(`${srv.base.replace('http', 'ws')}/ws?token=${taras.token}`);
+  await once(ws, 'message');
+  const closed = once(ws, 'close', { signal: AbortSignal.timeout(3000) });
+  assert.equal((await admin.post(`/admin/users/${taras.user.id}/password`, { password: 'reset-123' })).status, 200);
+  assert.equal((await closed)[0], 4001);
+});
+
+test('канал чи друг з іншого вузла — не обліковий запис: пароля, прав і видалення для них немає', async () => {
+  const { q } = await import('../src/db.js');
+  for (const flag of ['is_bot', 'is_remote']) {
+    const { id } = q.run(`INSERT INTO users(login, password_hash, first_name, ${flag}, created_at) VALUES (?, '', 'Хтось', 1, 0)`, flag);
+    assert.equal((await admin.post(`/admin/users/${id}/password`, { password: 'secret123' })).status, 404);
+    assert.equal((await admin.post(`/admin/users/${id}/admin`, { is_admin: true })).status, 404);
+    assert.equal((await admin.del(`/admin/users/${id}`)).status, 404);
+    assert.deepEqual({ ...q.get('SELECT password_hash, is_admin FROM users WHERE id = ?', id) }, { password_hash: '', is_admin: 0 });
+    q.run('DELETE FROM users WHERE id = ?', id);
+  }
 });
 
 test('права адміністратора: видати іншому, зняти з себе не можна', async () => {

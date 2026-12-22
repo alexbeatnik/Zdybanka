@@ -226,7 +226,7 @@ export async function videosPage(ctx) {
   const options = (key, pairs) => html`${pairs.map(([value, name]) => html`<option value="${value}"${query[key] === value ? ' selected' : ''}>${name}</option>`)}`;
   setTitle(series || (tab !== 'user' || self ? tr('Відео') : tr`${owner.name} — відео`));
   const resume = lastWatched(recent?.items.find((v) => v.status === 'ready' && v.watch?.position > 0 && !v.watch.done), fromDisk?.items[0]);
-  const go = data.resume; // серія, з якої продовжити серіал
+  const upNext = data.resume; // серія, з якої продовжити серіал
   const rows = localStorage.getItem('zd_video_layout') === 'rows';
   const empty = grouped ? tr('Серіалів поки немає') : list === 'later' ? tr('Тут з’являться збережені відео') : list ? tr('Історія порожня') : tr('Відео поки немає');
   ctx.render(html`
@@ -248,7 +248,7 @@ export async function videosPage(ctx) {
         ${series ? html`<h3 class="series_name">${crumbs([['#/videos?tab=series', tr('Серіали')], series])}</h3>
           <nav class="season_list"><a href="${url({ season: '' })}" class="${!query.season ? 'on' : ''}">Усі сезони</a>
           ${data.seasons.map((n) => html`<a href="${url({ season: n })}" class="${Number(query.season) === n ? 'on' : ''}">Сезон ${n}</a>`)}</nav>
-          ${go ? continueBar({ ...(go.watch?.done ? null : go.watch), href: `#/video/${go.id}`, thumb: go.thumb, title: go.title, place: episode(go) }) : ''}` : ''}
+          ${upNext ? continueBar({ ...(upNext.watch?.done ? null : upNext.watch), href: `#/video/${upNext.id}`, thumb: upNext.thumb, title: upNext.title, place: episode(upNext) }) : ''}` : ''}
         <form class="video_filters">
           <input type="search" name="q" value="${query.q || ''}" placeholder="${grouped ? tr('Назва серіалу') : tr('Пошук відео')}" aria-label="Пошук відео">
           <button class="icon_btn" type="submit" aria-label="Знайти">${icon('search', 19)}</button>

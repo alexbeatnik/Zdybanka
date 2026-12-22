@@ -945,6 +945,14 @@ const MIGRATIONS = [
     DELETE FROM dialog_settings WHERE user_id = NEW.user_id AND group_id = NEW.chat_id;
   END;
   `,
+  // 38. Вподобання коментаря зникають разом з ним, хоч би як його видалили (сам, з дописом чи з автором): номери
+  // коментарів SQLite дає повторно, тож новий коментар успадкував би чужі вподобання.
+  `
+  DELETE FROM likes WHERE target_type = 'comment' AND target_id NOT IN (SELECT id FROM comments);
+  CREATE TRIGGER IF NOT EXISTS comment_likes_cleanup AFTER DELETE ON comments BEGIN
+    DELETE FROM likes WHERE target_type = 'comment' AND target_id = OLD.id;
+  END;
+  `,
 ];
 
 function migrate() {
@@ -1005,7 +1013,10 @@ export function tx(fn) {
     db.exec('COMMIT');
     return r;
   } catch (e) {
-    db.exec('ROLLBACK');
+    // після деяких помилок (скажімо, диск заповнено) SQLite відкочує все сам, і ROLLBACK лише сховав би справжню причину
+    try {
+      db.exec('ROLLBACK');
+    } catch {}
     throw e;
   } finally {
     depth--;

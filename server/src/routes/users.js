@@ -25,11 +25,10 @@ function loadUser(id) {
 r.get('/users', (req, res) => {
   const { offset, limit } = page(req, 30);
   const text = str(req.query.q, 100).toLowerCase();
-  const like = `%${text}%`;
   // місто друга іншої людини пристрою — з його анкети, її бачать лише його друзі
-  const where = `is_bot = 0 AND (ulower(first_name || ' ' || last_name) LIKE ? OR ulower(last_name || ' ' || first_name) LIKE ? OR ulower(login) LIKE ?
-    OR (ulower(city) LIKE ? AND ${seenSql('id')}))`;
-  const args = [like, like, like, like, req.user.id];
+  const where = `is_bot = 0 AND (instr(ulower(first_name || ' ' || last_name), ?) > 0 OR instr(ulower(last_name || ' ' || first_name), ?) > 0
+    OR instr(ulower(login), ?) > 0 OR (instr(ulower(city), ?) > 0 AND ${seenSql('id')}))`;
+  const args = [text, text, text, text, req.user.id];
   const total = q.val(`SELECT COUNT(*) FROM users WHERE ${where}`, ...args);
   const rows = q.all(`SELECT * FROM users WHERE ${where} ORDER BY last_seen DESC, id LIMIT ? OFFSET ?`, ...args, limit, offset);
   res.json({

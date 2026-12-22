@@ -37,7 +37,7 @@ export function page(req, defLimit = 20, maxLimit = 100) {
 export function removeUpload(rel) {
   if (!rel) return;
   const full = path.join(UPLOAD_DIR, rel);
-  if (!full.startsWith(UPLOAD_DIR)) return;
+  if (!full.startsWith(UPLOAD_DIR + path.sep)) return;
   fs.unlink(full, () => {});
 }
 

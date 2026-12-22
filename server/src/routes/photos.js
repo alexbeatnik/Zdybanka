@@ -7,6 +7,7 @@ import {
 import { uploader, rel } from '../upload.js';
 import { config } from '../config.js';
 import { now, str, int, fail, page, mediaUrl } from '../util.js';
+import { shareAvatar, keepAvatar } from '../p2p/store.js';
 import { stored, tr } from '../i18n.js';
 
 const r = Router();
@@ -79,13 +80,13 @@ r.patch('/albums/:id', (req, res) => {
   res.json(serAlbum(loadAlbum(a.id)));
 });
 
-r.delete('/albums/:id', (req, res) => {
+r.delete('/albums/:id', async (req, res) => {
   const a = loadAlbum(req.params.id);
   if (!canEdit(a.owner_id, req.user)) fail(403, tr('Немає прав'));
-  tx(() => {
+  await keepAvatar(a.owner_id, () => tx(() => {
     for (const p of q.all('SELECT * FROM photos WHERE album_id = ?', a.id)) deletePhoto(p);
     q.run('DELETE FROM albums WHERE id = ?', a.id);
-  });
+  }));
   res.json({ ok: true });
 });
 
@@ -142,18 +143,19 @@ r.patch('/photos/:id', (req, res) => {
   res.json(serPhoto(loadPhoto(p.id)));
 });
 
-r.delete('/photos/:id', (req, res) => {
+r.delete('/photos/:id', async (req, res) => {
   const p = loadPhoto(req.params.id);
   if (!canEdit(p.owner_id, req.user)) fail(403, tr('Немає прав'));
-  tx(() => deletePhoto(p));
+  await keepAvatar(p.owner_id, () => tx(() => deletePhoto(p)));
   res.json({ ok: true });
 });
 
 /** Зробити фото головним (аватаром). */
-r.post('/photos/:id/avatar', (req, res) => {
+r.post('/photos/:id/avatar', async (req, res) => {
   const p = loadPhoto(req.params.id);
   if (p.owner_id !== req.user.id) fail(403, tr('Це не ваше фото'));
   q.run('UPDATE users SET avatar = ?, avatar_photo_id = ? WHERE id = ?', p.file, p.id, req.user.id);
+  await shareAvatar(req.user.id, p);
   res.json({ user: selfUser(getUser(req.user.id)) });
 });
 

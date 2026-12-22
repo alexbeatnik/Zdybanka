@@ -60,6 +60,16 @@ function insertPhoto(author, kind, blob, gid, t) {
   return id;
 }
 
+/** Фото аватарки чи обкладинки: ref — те саме фото, якщо воно вже прийшло з допису. → { id } або { res } — чому ні. */
+function profilePhoto(d, author, gid, t) {
+  const have = isGid(d.ref) && byGid('photos', d.ref);
+  if (have && have.owner_id === author.id) return { id: have.id };
+  // допис із цим фото ще в дорозі (gid фото — «gid допису/p…»)
+  if (isGid(d.ref) && !have && missing(d.ref) === WAIT) return { res: WAIT };
+  const id = insertPhoto(author, 'profile', d.photo, `${gid}/p`, t);
+  return id ? { id } : { res: SKIP };
+}
+
 const likeOwner = (type, row) => (type === 'photo' || type === 'video' ? row.owner_id : row.author_id);
 
 /* ---------- Відео й музика ---------- */
@@ -218,8 +228,8 @@ const handlers = {
     const p = person(author.p2p_id);
     if (e.t < p.avatar_t) return OK;
     if (d.photo) {
-      const id = insertPhoto(author, 'profile', d.photo, `${gid}/p`, e.t);
-      if (!id) return SKIP;
+      const { id, res } = profilePhoto(d, author, gid, e.t);
+      if (!id) return res;
       q.run('UPDATE users SET avatar = (SELECT file FROM photos WHERE id = ?), avatar_photo_id = ? WHERE id = ?', id, id, author.id);
     } else {
       q.run('UPDATE users SET avatar = NULL, avatar_photo_id = NULL WHERE id = ?', author.id);
@@ -234,13 +244,9 @@ const handlers = {
     if (newerEntry(author.p2p_id, ['cover'], gid, e.t)) return OK;
     let id = null;
     if (d.photo) {
-      const have = isGid(d.ref) && byGid('photos', d.ref);
-      if (have && have.owner_id === author.id) id = have.id;
-      else {
-        if (isGid(d.ref) && !have && missing(d.ref) === WAIT) return WAIT;
-        id = insertPhoto(author, 'profile', d.photo, `${gid}/p`, e.t);
-        if (!id) return SKIP;
-      }
+      const photo = profilePhoto(d, author, gid, e.t);
+      if (!photo.id) return photo.res;
+      id = photo.id;
     }
     saveCover(author.id, id, d.style);
     return OK;
@@ -516,18 +522,33 @@ function applyOne(row) {
   return h(e, e.d, author, `${row.dev}:${row.seq}`);
 }
 
+const BATCH = 5000;
+
+/**
+ * Записи, які ще чекають, — частинами. Прибрані пристрої — першими: те, що прибраний дописав пізніше, застосовувати вже
+ * не треба (наступні частини читаємо вже після них).
+ */
+function* waiting() {
+  const rows = (where, ...args) => q.all(`SELECT e.dev, e.seq, e.kind, e.body, j.id AS ident FROM p2p_entries e JOIN p2p_journals j ON j.dev = e.dev
+    WHERE e.state = ${WAIT} AND ${where} ORDER BY e.dev, e.seq LIMIT ${BATCH}`, ...args);
+  yield* rows("e.kind = 'device_del'");
+  let last = { dev: '', seq: 0 };
+  for (;;) {
+    const page = rows("e.kind != 'device_del' AND (e.dev, e.seq) > (?, ?)", last.dev, last.seq);
+    yield* page;
+    if (page.length < BATCH) return;
+    last = page.at(-1);
+  }
+}
+
 /** Застосувати все отримане, що ще не застосовано. Повертає кількість застосованих записів. */
 export function applyPending() {
   let total = 0;
   for (let pass = 0; pass < 20; pass++) {
-    // прибрані пристрої — першими: те, що прибраний дописав пізніше, застосовувати вже не треба
-    const rows = q.all(`SELECT e.dev, e.seq, e.kind, e.body, j.id AS ident FROM p2p_entries e JOIN p2p_journals j ON j.dev = e.dev
-      WHERE e.state = ${WAIT} ORDER BY e.kind = 'device_del' DESC, e.dev, e.seq LIMIT 5000`);
     let progress = 0;
-    const recheck = rows.some((r) => r.kind === 'device_del');
-    for (const row of rows) {
-      // device_del з цієї ж пачки міг уже відкинути запис
-      if (recheck && q.val('SELECT state FROM p2p_entries WHERE dev = ? AND seq = ?', row.dev, row.seq) !== WAIT) continue;
+    for (const row of waiting()) {
+      // попередній device_del міг уже відкинути цей
+      if (row.kind === 'device_del' && q.val('SELECT state FROM p2p_entries WHERE dev = ? AND seq = ?', row.dev, row.seq) !== WAIT) continue;
       let res;
       try {
         res = tx(() => {

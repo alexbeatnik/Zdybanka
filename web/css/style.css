@@ -2176,7 +2176,7 @@ div.sync_banner { padding-block: 4px; padding-right: 6px; }
 .group_person span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
 .group_person small { display: block; color: var(--text-3); }
 .group_sender { display: block; color: var(--accent-ink); font-size: 13px; margin-bottom: 3px; }
-.group_pane .im_more[hidden] { display: none; }
+.im_more[hidden] { display: none; }
 .group_pane .im_more { cursor: pointer; }
 .group_pane .im_empty svg { color: var(--accent); }
 .group_pane .im_empty p { font-weight: 650; color: var(--text); margin: 10px auto 5px; }

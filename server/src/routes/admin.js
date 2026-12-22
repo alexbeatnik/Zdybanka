@@ -8,6 +8,7 @@ import { brief, getUser, deletePost, deletePhoto, deleteVideo, deleteAudio, devi
 import { config, UPLOAD_DIR } from '../config.js';
 import { int, str, fail, removeUpload, isLocalRequest } from '../util.js';
 import { mediaCaps, queueLength } from '../media.js';
+import { closeRevokedSessions } from '../realtime.js';
 import { entertainment } from '../entertainment.js';
 import { clearTelegramPosts, normalizeUsername, importChannel, removeChannel, runAll, telegramState, MOBILE_MODES, networkChanged, setDeleteRead } from '../telegram.js';
 import { noteChannel } from '../p2p/channels.js';
@@ -19,14 +20,21 @@ r.use('/admin', requireAdmin); // лише для /admin/…, інакше чу�
 function dirSize(dir) {
   let total = 0;
   let files = 0;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+  let entries = [];
+  // файли тим часом з’являються й зникають (стиснення, докачування) — зниклого просто не рахуємо
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {}
+  for (const e of entries) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
       const s = dirSize(p);
       total += s.total;
       files += s.files;
     } else {
-      total += fs.statSync(p).size;
+      const s = fs.statSync(p, { throwIfNoEntry: false });
+      if (!s) continue;
+      total += s.size;
       files++;
     }
   }
@@ -99,19 +107,25 @@ r.post('/admin/users', (req, res) => {
   res.status(201).json(brief(getUser(id)));
 });
 
+/** Людина з обліковим записом тут: не канал і не друг з іншого вузла (входу в них немає, а їхнє видаляють не звідси). */
+function account(id) {
+  const u = getUser(int(id));
+  if (!u || u.is_bot || u.is_remote) fail(404, tr('Користувача не знайдено'));
+  return u;
+}
+
 r.post('/admin/users/:id/password', (req, res) => {
-  const u = getUser(int(req.params.id));
-  if (!u) fail(404, tr('Користувача не знайдено'));
+  const u = account(req.params.id);
   const pw = String((req.body || {}).password || '');
   if (pw.length < 6) fail(400, tr('Пароль має містити щонайменше 6 символів'));
   q.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), u.id);
   q.run('DELETE FROM tokens WHERE user_id = ?', u.id);
+  closeRevokedSessions(u.id);
   res.json({ ok: true });
 });
 
 r.post('/admin/users/:id/admin', (req, res) => {
-  const u = getUser(int(req.params.id));
-  if (!u) fail(404, tr('Користувача не знайдено'));
+  const u = account(req.params.id);
   const on = !!(req.body || {}).is_admin;
   if (!on && u.id === req.user.id) fail(400, tr('Не можна зняти права адміністратора із себе'));
   // інакше інший адміністратор став би власником (найстаршим адміністратором) і зміг би очистити пристрій
@@ -144,11 +158,11 @@ export function deleteUserCompletely(uid) {
 }
 
 r.delete('/admin/users/:id', (req, res) => {
-  const u = getUser(int(req.params.id));
-  if (!u) fail(404, tr('Користувача не знайдено'));
+  const u = account(req.params.id);
   if (u.id === req.user.id) fail(400, tr('Не можна видалити самого себе'));
   if (u.id === deviceOwnerId()) fail(400, tr('Не можна видалити власника пристрою'));
   deleteUserCompletely(u.id);
+  closeRevokedSessions(u.id);
   res.json({ ok: true });
 });
 

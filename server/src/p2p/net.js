@@ -668,7 +668,6 @@ export async function poked(fromNode, base) {
 
 /* ---------- Знайомство ---------- */
 
-/** Наша людина user просить дружби в людини targetId з вузла поруч. */
 /** Запит знайомства: помилку сусіда показати людині зрозуміло, а не «Внутрішня помилка сервера». */
 async function pairCall(peer, me, urlPath, body) {
   try {
@@ -680,6 +679,7 @@ async function pairCall(peer, me, urlPath, body) {
   }
 }
 
+/** Наша людина user просить дружби в людини targetId з вузла поруч. */
 export async function requestFriend(user, targetId) {
   const peer = peerOf(targetId);
   if (!peer) fail(409, tr('Познайомитися можна, коли ви поруч — в одній мережі'));

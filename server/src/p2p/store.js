@@ -233,6 +233,24 @@ export async function shareCover(userId, photo, style = profileCover(userId).sty
     (gid) => q.run('UPDATE photos SET gid = ? WHERE id = ? AND gid IS NULL', `${gid}/p`, photo.id));
 }
 
+/** Аватарка (фото людини з бази) — друзям і на свої інші пристрої; ref, як і в обкладинки, — щоб не робити копії. */
+export async function shareAvatar(userId, photo) {
+  const blob = photoBlob(photo.file, photo);
+  if (!blob) return null;
+  return record(userId, 'avatar', { photo: blob, ...(photo.gid && { ref: photo.gid }) },
+    (gid) => q.run('UPDATE photos SET gid = ? WHERE id = ? AND gid IS NULL', `${gid}/p`, photo.id));
+}
+
+/** Виконати fn, що може видалити фото людини; якщо серед них була її аватарка — друзі теж її приберуть. */
+export async function keepAvatar(userId, fn) {
+  const avatar = () => q.val('SELECT avatar FROM users WHERE id = ? AND is_remote = 0', userId);
+  const had = avatar();
+  const res = fn();
+  if (!had || avatar()) return res;
+  await record(userId, 'avatar', { photo: null });
+  return res;
+}
+
 /** Закріплений допис на своїй стіні — за його gid (допис без gid друзям не дістався, тож і закріплювати в них нічого). */
 export async function sharePin(userId, post) {
   if (post && !post.gid) return null;

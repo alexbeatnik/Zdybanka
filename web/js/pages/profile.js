@@ -21,7 +21,7 @@ function birthdayShort(s) {
 
 function siteLink(s) {
   if (!s) return '';
-  const href = /^https?:\/\//.test(s) ? s : `http://${s}`;
+  const href = /^https?:\/\//i.test(s) ? s : `http://${s}`;
   return html`<a href="${href}" target="_blank" rel="noopener noreferrer">${s}</a>`;
 }
 
