@@ -93,7 +93,12 @@ test('власник очищає профіль: усе своє стерто, 
   assert.equal(await s.exited, 75, 'сервер виходить з кодом «запустіть мене знову»');
   assert.ok(fs.existsSync(path.join(dir, '.reset')), 'позначка лишилася до наступного запуску');
 
+  // Поряд з поточною базою могла лишитися архівна копія під попередньою назвою.
+  const legacy = path.join(dir, 'freetter.db');
+  fs.copyFileSync(path.join(dir, 'zdybanka.db'), legacy);
+  const archive = fs.readFileSync(legacy);
   const again = await start(dir, { HOST_RESTART: '1' });
+  assert.deepEqual(fs.readFileSync(legacy), archive, 'архівну базу не підхопили й не змінили');
   const info = (await again.api.get('/server-info')).body;
   assert.equal(info.has_users, false, 'нікого немає — знову перший запуск');
   assert.equal((await client(again.base, reg.body.token).get('/me')).status, 401, 'старий вхід більше не діє');

@@ -4002,3 +4002,42 @@ body:has(.vp_wide) { background: #091717; }
   .box:has(.invite_list) .box_body { max-height: calc(92dvh - 146px); }
   .box:has(.invite_list) .box_controls .btn { flex: 1; min-height: 44px; }
 }
+
+/* ---------- Подкасти ---------- */
+.podcasts .block_head { margin-top: 26px; }
+.podcasts .tabs + .block_head { margin-top: 4px; }
+.podcasts .music_tile > a.busy { opacity: .55; cursor: progress; }
+.ep_search { margin-bottom: 14px; }
+.ep_topics { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+.ep_topics a { padding: 8px 13px; border-radius: 30px; font-size: 13.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+.ep_topics a:hover, .ep_topics a[aria-current] { background: var(--accent-soft); color: var(--accent-ink); text-decoration: none; }
+.ep_row { flex-wrap: wrap; row-gap: 2px; }
+.ep_row .ar_name { white-space: normal; }
+.ep_row .ar_title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.ep_row .ar_act { visibility: visible; border: 0; background: none; cursor: pointer; padding: 0; width: 34px; height: 34px; }
+.ep_row .ar_acts { width: 72px; }
+.ep_done .ar_title { color: var(--text-3); font-weight: 550; }
+.ep_about { flex: 1 0 100%; min-width: 0; font-size: 14px; color: var(--text-2); }
+.ep_row .ep_about { padding-left: 50px; }
+.ep_about summary { width: fit-content; cursor: pointer; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--text-3); }
+.ep_about summary:hover { color: var(--accent-ink); }
+.ep_about div { padding: 4px 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.ep_head { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; margin-bottom: 20px; }
+.ep_head .music_art { width: 132px; flex: none; }
+.ep_head > div { flex: 1; min-width: 0; }
+.ep_head h3 { font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
+.ep_head p { margin: 4px 0 12px; }
+.ep_head_acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ep_error { display: flex; gap: 9px; align-items: flex-start; padding: 11px 14px; margin-bottom: 16px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.ep_error .ico { flex: none; margin-top: 1px; }
+@media (max-width: 620px) {
+  .ep_head .music_art { width: 92px; }
+  .ep_head h3 { font-size: 18px; }
+  .ep_row { padding: 8px 0; gap: 8px; row-gap: 2px; }
+  .ep_row .ar_title { -webkit-line-clamp: 3; }
+  .ep_row .ar_dur { min-width: 0; }
+  .ep_row .ar_act { width: 40px; height: 40px; }
+  .ep_row .ar_acts { width: 82px; }
+  .ep_row .ep_about { padding-left: 46px; }
+  .ep_topics a { padding: 9px 13px; }
+}

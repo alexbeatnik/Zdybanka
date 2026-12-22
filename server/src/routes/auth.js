@@ -27,6 +27,7 @@ r.get('/server-info', (req, res) => {
     limits: { file_mb: config.maxFileMB, photo_mb: config.maxPhotoMB, video_mb: config.maxVideoMB, audio_mb: config.maxAudioMB },
     compression: { video: compressionEnabled('video'), audio: compressionEnabled('audio'), video_res: config.videoRes },
     // пункт «Новини» видно одразу після запуску, ще до першого імпорту (він стартує за 15 с і триває хвилину)
+    podcasts: config.podcasts,
     news: config.telegram && q.val('SELECT COUNT(*) FROM tg_channels WHERE community_id IS NOT NULL OR enabled = 1') > 0,
     // обмін з друзями поруч (сторінка «Поруч»)
     p2p: config.p2p,

@@ -33,6 +33,9 @@ test('адреса NAS: smb://, \\\\nas\\…, //nas/…, порт, логін в
   assert.equal(spaced.url, 'smb://nas/Video/Pearl Jam', 'читабельно, як і було');
   assert.equal(parseSmb(spaced.url).dir, 'Pearl Jam');
   assert.throws(() => parseSmb('smb://nas/Video/../секрет'), /шлях/);
+  assert.throws(() => parseSmb('smb://nas/Video/Season%2F1'), /шлях/);
+  assert.throws(() => parseSmb('smb://nas:0/Video'), /порт/);
+  assert.throws(() => parseSmb('smb://bad%name@nas/Video'), { status: 400 });
   assert.throws(() => parseSmb('smb://'), /адресу NAS/);
 });
 

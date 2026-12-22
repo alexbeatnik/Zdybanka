@@ -953,6 +953,62 @@ const MIGRATIONS = [
     DELETE FROM likes WHERE target_type = 'comment' AND target_id = OLD.id;
   END;
   `,
+  // 39. Подкасти: стрічки, на які підписані люди, їхні випуски, збережене на цьому пристрої й хто де зупинився.
+  // AUTOINCREMENT: номер прибраного випуску не дістається іншому (він є в черзі плеєра).
+  `
+  CREATE TABLE IF NOT EXISTS podcasts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    about TEXT NOT NULL DEFAULT '',
+    site TEXT NOT NULL DEFAULT '',
+    image TEXT NOT NULL DEFAULT '',
+    cover TEXT,
+    etag TEXT NOT NULL DEFAULT '',
+    modified TEXT NOT NULL DEFAULT '',
+    checked_at INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS podcast_subs (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, podcast_id)
+  );
+  CREATE TABLE IF NOT EXISTS podcast_episodes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    guid TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    about TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT '',
+    duration REAL NOT NULL DEFAULT 0,
+    published_at INTEGER NOT NULL DEFAULT 0,
+    file TEXT,
+    size INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (podcast_id, guid)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_episodes_date ON podcast_episodes(podcast_id, published_at);
+  CREATE TABLE IF NOT EXISTS podcast_saves (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    episode_id INTEGER NOT NULL REFERENCES podcast_episodes(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, episode_id)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_saves_episode ON podcast_saves(episode_id);
+  CREATE TABLE IF NOT EXISTS podcast_progress (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    episode_id INTEGER NOT NULL REFERENCES podcast_episodes(id) ON DELETE CASCADE,
+    position REAL NOT NULL DEFAULT 0,
+    duration REAL NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, episode_id)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_progress_episode ON podcast_progress(episode_id);
+  `,
 ];
 
 function migrate() {
@@ -1006,8 +1062,8 @@ let depth = 0;
 /** Транзакція (підтримує вкладені виклики). */
 export function tx(fn) {
   if (depth > 0) return fn();
-  depth++;
   db.exec('BEGIN');
+  depth++;
   try {
     const r = fn();
     db.exec('COMMIT');

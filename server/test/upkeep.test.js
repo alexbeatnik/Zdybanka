@@ -14,6 +14,20 @@ before(async () => {
 });
 after(() => srv.close());
 
+test('після невдалого BEGIN наступна транзакція й далі відкочується цілком', () => {
+  q.run('BEGIN');
+  try {
+    assert.throws(() => tx(() => {}), /transaction/i);
+  } finally {
+    q.run('ROLLBACK');
+  }
+  assert.throws(() => tx(() => {
+    tx(() => q.run("INSERT INTO settings(key, value) VALUES ('rollback_test', '1')"));
+    throw new Error('stop');
+  }), /stop/);
+  assert.equal(q.get("SELECT value FROM settings WHERE key = 'rollback_test'"), undefined);
+});
+
 test('недороблені копії: старі зникають, свіжі й файли, які ще докачуються, лишаються', async () => {
   const { sweepParts } = await import('../src/media.js');
   const put = (rel, days) => {

@@ -23,14 +23,22 @@ function cipher(key, label, iv, tag) {
   return c;
 }
 
+function checkPath(name) {
+  if (/[\\:\0]/.test(name) || name.split('/').some((p) => !p || p === '.' || p === '..')) {
+    throw Error('Некоректний шлях у копії');
+  }
+}
+
 function* uploads(root, dir = 'uploads') {
   if (!fs.existsSync(path.join(root, dir))) return;
   if (!fs.lstatSync(path.join(root, dir)).isDirectory()) throw Error('Неприпустима папка завантажень');
   for (const f of readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const name = dir + '/' + f.name;
     if (f.isDirectory()) yield* uploads(root, name);
-    else if (f.isFile() && !name.endsWith('.part')) yield name;
-    else if (!f.isFile()) throw Error('Символічні посилання в uploads не підтримуються');
+    else if (f.isFile() && !name.endsWith('.part')) {
+      checkPath(name); // не створюємо копію, яку згодом неможливо буде відновити
+      yield name;
+    } else if (!f.isFile()) throw Error('Символічні посилання в uploads не підтримуються');
   }
 }
 
@@ -93,9 +101,8 @@ async function read(folder, dest) {
   if (dest) mkdirSync(dest, { mode: 0o700 });
   try {
     for (const [i, { name, iv, tag }] of info.entries.entries()) {
-      if ((i && !name.startsWith('uploads/')) || /[\\:\0]/.test(name) || name.split('/').some((p) => !p || p === '.' || p === '..')) {
-        throw Error('Некоректний шлях у копії');
-      }
+      if (i && !name.startsWith('uploads/')) throw Error('Некоректний шлях у копії');
+      checkPath(name);
       const decrypt = cipher(key, String(i), Buffer.from(iv, 'hex'), Buffer.from(tag, 'hex'));
       if (dest) mkdirSync(path.dirname(path.join(dest, name)), { recursive: true, mode: 0o700 });
       const sink = dest ? fs.createWriteStream(path.join(dest, name), { flags: 'wx', mode: 0o600 })

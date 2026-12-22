@@ -28,6 +28,7 @@ On Android:
 - **Chats.** Private and group messages, voice messages, files, stickers and reactions.
 - **Video.** Your own library with series and seasons, subtitles and audio tracks. **Continue watching** opens the episode you stopped at, at the same second, then the next one.
 - **Music.** Albums, artists, playlists, lyrics, an equaliser and a shared queue.
+- **Podcasts.** Find a show in the open Apple Podcasts directory or by its RSS address, subscribe, listen from where you stopped and save episodes. No accounts on other sites.
 - **Films, music and photos from a disk.** Add a folder from the computer, a USB drive or a NAS (`smb://…`). Files are played from where they are and are never changed.
 - **Watch and listen together.** Everyone's player stays in sync.
 - **Family.** A shared calendar with reminders, shopping lists and private albums.
@@ -131,6 +132,7 @@ All environment variables are optional. These are the main ones, and the full li
 | `MEDIA_COMPRESS` | `1` | `0` turns off video and audio compression |
 | `LIBRARY_CACHE_GB` | `20` | space for converted copies of videos and music from a disk |
 | `TELEGRAM` | `1` | `0` turns off news from Telegram channels |
+| `PODCASTS` | `1` | `0` turns off podcasts |
 | `P2P` | `1` | `0` turns off exchange with friends nearby |
 | `P2P_DISCOVERY` | `1` | `0`: do not look for devices, connect only by address |
 | `P2P_SPACE_GB` | `10` | space for media from other devices; `0` means no limit |

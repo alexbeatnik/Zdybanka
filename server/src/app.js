@@ -14,6 +14,7 @@ import photosRoutes from './routes/photos.js';
 import videosRoutes from './routes/videos.js';
 import listeningRoutes from './routes/listening.js';
 import audioRoutes from './routes/audio.js';
+import podcastRoutes, { episodeAudio } from './routes/podcasts.js';
 import familyRoutes from './routes/families.js';
 import groupRoutes from './routes/groups.js';
 import messagesRoutes from './routes/messages.js';
@@ -86,6 +87,7 @@ export function createApp() {
   api.use(photosRoutes);
   api.use(videosRoutes);
   api.use(audioRoutes);
+  api.use('/podcasts', podcastRoutes);
   api.use(['/listening', '/watching'], listeningRoutes);
   api.use(messagesRoutes);
   api.use(groupRoutes);
@@ -114,6 +116,8 @@ export function createApp() {
     },
   }));
   app.use('/media', (req, res) => res.status(404).end());
+  // звук випусків подкастів — теж за підписаними посиланнями (з /api/podcasts)
+  app.get('/library/podcast/0/:id', cors, episodeAudio);
   // файли з мережевого диска — за підписаними посиланнями, які видає /api/library
   app.use('/library', cors, libraryFiles);
   app.use('/library', (req, res) => res.status(404).end());

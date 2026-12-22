@@ -212,6 +212,23 @@
 | POST | `/news/refresh` `{ channel? }` | «Підвантажити нові»: забрати свіжі пости каналу (без `channel` — усіх) з Telegram просто зараз. Канали, які перевіряли за останні 30 с, пропускаються → `{ added, failed }`; без Wi‑Fi (і без дозволу на мобільний інтернет) — `{ added: 0, wifi: true }`. |
 | POST / DELETE | `/news/:id/subscribe` | Підписатися на канал / відписатися → `{ id, subscribed }`. |
 
+## Подкасти
+
+Пошук іде у відкритому каталозі Apple, стрічки читає сам сервер. Випуск — `{ id: "p<номер>", episode, podcast, title, artist, cover, about, url, duration, published_at, resume_at, done, save, size }`, де `url` — підписане посилання на звук (діє добу, підтримує Range), `resume_at` — де людина зупинилася, с, `save` — `""`, `saving` (з `loaded` і `total`), `saved` чи `failed` (з `error`).
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | `/podcasts` | `{ items, started, latest }`: мої підписки, недослухане, нові випуски. Стрічки оновлюються у фоні |
+| GET | `/podcasts/search?q=` | Каталог: `{ items: [{ feed, title, author, image, count, subscribed }] }` |
+| POST | `/podcasts` | `{ feed }` — адреса RSS або посилання Apple Podcasts → подкаст з `id` |
+| GET | `/podcasts/:id?q=&order=old&offset=&limit=` | `{ podcast, count, items }`; `podcast.error` — чому не вдалося оновити |
+| PUT / DELETE | `/podcasts/:id/sub` | Підписатися чи відписатися |
+| GET | `/podcasts/saved` | Збережені випуски: `{ count, size, items }` |
+| PUT / DELETE | `/podcasts/episodes/:id/saved` | Зберегти на сервері; прибрати або скасувати завантаження |
+| PUT | `/podcasts/episodes/:id/progress` | `{ position, duration, done? }` у секундах → `{ position, done }` |
+
+WebSocket: `podcast_save` `{ id, save, loaded?, total?, size?, error? }`, `podcasts_updated` — з’явилися нові випуски. З `PODCASTS=0` ці адреси повертають 404, а в `/server-info` — `podcasts: false`.
+
 ## Повідомлення
 
 | Метод | Шлях | Опис |

@@ -37,6 +37,10 @@ export const config = {
   tgIntervalMin: Math.max(10, num(env.TG_INTERVAL_MIN, 60)), // як часто перевіряти канали, хв
   tgKeepDays: Math.max(1, num(env.TG_KEEP_DAYS, 7)), // скільки днів зберігати пости (крім поширених)
   tgBase: (env.TG_BASE || 'https://t.me').replace(/\/+$/, ''), // звідки брати сторінки каналів (у тестах — свій сервер)
+  // Подкасти (PODCASTS=0 — вимкнути): де шукати (у тестах — свій сервер); PODCAST_LAN=1 — дозволити стрічки з домашньої мережі
+  podcasts: env.PODCASTS !== '0',
+  podcastSearch: (env.PODCAST_SEARCH || 'https://itunes.apple.com').replace(/\/+$/, ''),
+  podcastLan: env.PODCAST_LAN === '1',
   hostNetwork: env.HOST_NETWORK || '', // файл, де застосунок на телефоні пише, Wi‑Fi зараз чи мобільний інтернет (telegram.js)
   // P2P: обмін з вузлами друзів у спільній мережі (P2P=0 — вимкнути); пошук сусідів через mDNS
   // (P2P_DISCOVERY=0 — лише за адресою); назва цього пристрою для друзів

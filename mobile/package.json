@@ -1,6 +1,6 @@
 {
   "name": "zdybanka-mobile",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Мобільний застосунок «Здибанка» на Capacitor. Android: телефон — повний вузол зі своєю базою (той самий сервер, що й на ноутбуці, на Node.js, зібраному під Android). iOS: клієнт, що підключається до сервера.",
   "type": "module",

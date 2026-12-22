@@ -56,7 +56,11 @@ export function parseSmb(input) {
   let user = '';
   const at = s.indexOf('@');
   if (at > 0 && at < (s.indexOf('/') === -1 ? s.length : s.indexOf('/'))) {
-    user = decodeURIComponent(s.slice(0, at).split(':')[0]);
+    try {
+      user = decodeURIComponent(s.slice(0, at).split(':')[0]);
+    } catch {
+      fail(400, tr('Вкажіть адресу NAS, наприклад smb://nas.local/Video або smb://192.168.0.10/Video'));
+    }
     s = s.slice(at + 1);
   }
   const parts = s.split('/').filter(Boolean).map((p) => {
@@ -70,10 +74,10 @@ export function parseSmb(input) {
   const m = (parts.shift() || '').match(/^(\[[^\]]+\]|[^:]+)(?::(\d{1,5}))?$/);
   if (!m) fail(400, tr('Вкажіть адресу NAS, наприклад smb://nas.local/Video або smb://192.168.0.10/Video'));
   const host = m[1].replace(/^\[|\]$/g, '').toLowerCase();
-  const port = Number(m[2]) || PORT;
-  if (port > 65535) fail(400, tr('Некоректний порт у адресі NAS'));
+  const port = Number(m[2] ?? PORT);
+  if (!port || port > 65535) fail(400, tr('Некоректний порт у адресі NAS'));
+  if (parts.some((p) => p === '..' || p === '.' || /[\\/\0]/.test(p))) fail(400, tr('Некоректний шлях на NAS'));
   const share = parts.shift() || '';
-  if (parts.some((p) => p === '..' || p === '.')) fail(400, tr('Некоректний шлях на NAS'));
   const dir = parts.join('/');
   const hostPart = (host.includes(':') ? `[${host}]` : host) + (port === PORT ? '' : `:${port}`);
   const esc = (p) => p.replace(/%/g, '%25');
@@ -192,11 +196,12 @@ async function connect(folder) {
   if (e && quiet(e) > SLOW_MS) throw silent(host);
   const mine = !e;
   if (!e) {
-    const L = await load();
     const guest = !folder.smb_pass;
     const { domain, username } = splitUser(folder.smb_user);
     e = { key, where, host, client: null, used: Date.now(), started: Date.now(), streams: 0, heard: 0, busy: 0, live: false };
     e.ready = (async () => {
+      // Очікування бібліотеки теж спільне: до першого await у connect запис уже має бути в pool.
+      const L = await load();
       const client = new L.Client({
         host: await reach(host),
         port,

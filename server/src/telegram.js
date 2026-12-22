@@ -21,7 +21,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { config, UPLOAD_DIR, hostNetwork } from './config.js';
 import { q, tx, getSetting, setSetting } from './db.js';
-import { now, removeUpload, fail } from './util.js';
+import { now, removeUpload, fail, decode } from './util.js';
 import { hashPassword } from './auth.js';
 import { deletePost, systemAlbum } from './models.js';
 import { mediaCaps, probe } from './media.js';
@@ -47,15 +47,6 @@ export function normalizeUsername(input) {
 }
 
 /* ---------- Розбір сторінки ---------- */
-
-const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', laquo: '«', raquo: '»', mdash: '—', ndash: '–', hellip: '…' };
-const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
-  if (e[0] === '#') {
-    const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
-  }
-  return ENT[e.toLowerCase()] ?? all;
-});
 
 /** Вміст <div class="cls…"> разом із вкладеними div. */
 function innerDiv(html, cls) {

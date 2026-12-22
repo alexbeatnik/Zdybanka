@@ -7,6 +7,7 @@ import { albumsPage, albumPage, photoPage } from './photos.js';
 import { guestPage } from '../watch-party.js';
 import { videosPage, videoPage } from './videos.js';
 import { audioPage } from './audio.js';
+import { podcastsPage, podcastPage } from './podcasts.js';
 import { diskVideoPage } from './library.js';
 import { groupPage } from './groups.js';
 import { dialogsPage, chatPage } from './messages.js';
@@ -38,6 +39,8 @@ export function registerRoutes(route, go) {
   route('/watch', guestPage);
   route('/video/:id', videoPage);
   route('/audio', audioPage);
+  route('/podcasts', podcastsPage);
+  route('/podcast/:id', podcastPage);
   route('/disk/video', diskVideoPage);
   route('/chat', dialogsPage);
   route('/chat/:id', chatPage);

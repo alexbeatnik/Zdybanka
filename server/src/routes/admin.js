@@ -12,6 +12,7 @@ import { closeRevokedSessions } from '../realtime.js';
 import { entertainment } from '../entertainment.js';
 import { clearTelegramPosts, normalizeUsername, importChannel, removeChannel, runAll, telegramState, MOBILE_MODES, networkChanged, setDeleteRead } from '../telegram.js';
 import { noteChannel } from '../p2p/channels.js';
+import { sweepPodcasts } from '../podcasts.js';
 import { tr } from '../i18n.js';
 
 const r = Router();
@@ -155,6 +156,7 @@ export function deleteUserCompletely(uid) {
     q.run('DELETE FROM users WHERE id = ?', uid);
     for (const p of pictures) removeUpload(p.file);
   });
+  sweepPodcasts(); // випуски, які зберіг лише цей користувач, більше нікому не потрібні
 }
 
 r.delete('/admin/users/:id', (req, res) => {

@@ -37,6 +37,7 @@ const MEDIA_NAV = [
   // з іншого розділу — туди, де були на «Диску» (lastplace.js)
   { key: 'videos', text: tr('Відео'), icon: 'video', href: () => (menuKey(current.path || '') === 'videos' ? '#/videos' : sectionHref('video')) },
   { key: 'audio', text: tr('Музика'), icon: 'music', href: () => (menuKey(current.path || '') === 'audio' ? '#/audio' : sectionHref('audio')) },
+  { key: 'podcasts', text: tr('Подкасти'), icon: 'mic', href: () => '#/podcasts', when: () => window.SERVER_INFO?.podcasts },
   { key: 'offline', text: tr('Збережене'), icon: 'download', href: () => '#/offline', when: () => !!desktop },
 ];
 
@@ -45,7 +46,7 @@ function menuKey(path) {
   if (path === `/u/${m.id}` || path === '/edit') return 'profile';
   const map = [
     [/^\/(feed|post\/)/, 'feed'], [/^\/friends/, 'friends'], [/^\/(albums|album|photo)\//, 'photos'], [/^\/(video|watch|disk\/video)/, 'videos'],
-    [/^\/audio/, 'audio'], [/^\/chat/, 'messages'], [/^\/news/, 'news'], [/^\/notifications/, 'notifications'],
+    [/^\/audio/, 'audio'], [/^\/podcast/, 'podcasts'], [/^\/chat/, 'messages'], [/^\/news/, 'news'], [/^\/notifications/, 'notifications'],
     [/^\/family/, 'family'], [/^\/media/, 'media'], [/^\/bookmarks/, 'bookmarks'], [/^\/(settings|admin)/, 'settings'], [/^\/offline/, 'offline'], [/^\/nearby/, 'nearby'],
   ];
   for (const [re, key] of map) if (re.test(path)) return key;
@@ -133,7 +134,7 @@ const navObserver = 'ResizeObserver' in window ? new ResizeObserver(revealMenuIt
 function updateMenu() {
   const key = menuKey(current.path);
   for (const a of $$('[data-menu]')) {
-    const active = a.dataset.menu === key || (a.closest('#tab_bar') && a.dataset.menu === 'media' && ['audio', 'videos', 'photos', 'offline'].includes(key));
+    const active = a.dataset.menu === key || (a.closest('#tab_bar') && a.dataset.menu === 'media' && ['audio', 'videos', 'photos', 'podcasts', 'offline'].includes(key));
     a.classList.toggle('active', active);
     if (active) a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
@@ -346,7 +347,7 @@ export function leaveApp() {
 /* ---------- Глобальні дії ---------- */
 
 async function logout() {
-  await player.savePosition();
+  await player.saveAll();
   await leaveListening().catch(() => {});
   try {
     await post('/auth/logout');
