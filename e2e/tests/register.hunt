@@ -1,12 +1,12 @@
 @title: register
-@context: Новий мешканець реєструється й одразу потрапляє в редагування профілю.
+@context: На порожньому пристрої людина створює профіль, дати народження не вказує й одразу потрапляє в редагування профілю. Далі тут лише вхід.
 @tags: smoke
 @import: * from '../lib/env.hunt'
 
 STEP 1: Заповнити реєстрацію
-    NAVIGATE to '{site}/'
-    CLICK the 'Реєстрація' tab
+    NAVIGATE to '{empty}/'
     VERIFY that 'Створіть профіль' is present
+    VERIFY that 'Дата народження (необов’язково)' is present
     FILL 'Ім’я' field with 'Ігор'
     FILL 'Прізвище' field with 'Ткач'
     SELECT 'чоловіча' from 'Стать' dropdown
@@ -18,5 +18,12 @@ STEP 2: Опинитися в редагуванні профілю
     VERIFY that 'Основне' is present
     VERIFY that 'Контакти' is present
     VERIFY that 'Ігор Ткач' is present
+    VERIFY that 'День народження (необов’язково)' is present
+
+STEP 3: Один пристрій — одна людина
+    USE Auth.SignOut
+    VERIFY that 'Обліковий запис на пристрої один' is present
+    VERIFY that 'Створіть профіль' is NOT present
+    VERIFY that 'Зареєструватися' is NOT present
 
 DONE.

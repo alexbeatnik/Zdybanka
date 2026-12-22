@@ -158,7 +158,7 @@ async function firstLaunch() {
   const blocker = net.createServer();
   await new Promise((r) => blocker.once('error', r).listen(3000, '0.0.0.0', r)); // зайнятий кимось іншим — теж годиться
   await startApp(dir, { P2P_DISCOVERY: '0' }); // тестовий вузол не оголошує себе в справжній мережі
-  const text = await waitFor(() => evaluate(`document.body.innerText`).then((t) => (/стане його власником/.test(t) ? t : '')), 'реєстрація першого користувача');
+  const text = await waitFor(() => evaluate(`document.body.innerText`).then((t) => (/Це буде ваш пристрій/.test(t) ? t : '')), 'реєстрація першого користувача');
   check(!/Сервер уже є в мережі/.test(text), 'перший запуск — без вибору сервера, одразу реєстрація');
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'desktop.json'), 'utf8')).server;
   check(cfg.mode === 'local' && cfg.port > 3000 && (await up(cfg.port)), `свій сервер запустився на вільному порту й запам’ятав його (${JSON.stringify(cfg)})`);
@@ -182,7 +182,7 @@ async function firstLaunch() {
   await evaluate(`document.querySelector('[data-act="device-reset"]').click()`);
   await waitFor(() => evaluate(`!!document.querySelector('input[name=reset_password]')`), 'вікно очищення профілю');
   await evaluate(`(() => { document.querySelector('input[name=reset_password]').value = 'secret123'; [...document.querySelectorAll('.box_controls .btn')].find((b) => b.textContent === 'Очистити все').click(); })()`);
-  await waitFor(() => evaluate(`/стане його власником/.test(document.body.innerText)`), 'після очищення — знову перший запуск', 90000);
+  await waitFor(() => evaluate(`/Це буде ваш пристрій/.test(document.body.innerText)`), 'після очищення — знову перший запуск', 90000);
   const info = await fetch(`http://127.0.0.1:${cfg.port}/api/server-info`).then((r) => r.json());
   check(info.has_users === false, 'профіль очищено: на пристрої нікого, сервер працює на тому самому порту');
   await stopApp();

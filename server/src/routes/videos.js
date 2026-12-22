@@ -28,10 +28,10 @@ function loadVideo(id, viewer) {
   return v;
 }
 
-/** Змінювати відео може власник (зокрема те, що він завантажив на іншому своєму пристрої) чи адмін —
+/** Змінювати відео може власник (зокрема те, що він завантажив на іншому своєму пристрої) чи власник цього пристрою —
  * але не відео друга з іншого вузла: правка лишилася б лише тут. */
 function canEdit(v, user) {
-  return v.owner_id === user.id || (!!user.is_admin && !isRemoteUser(v.owner_id));
+  return v.owner_id === user.id || (!!user.is_owner && !isRemoteUser(v.owner_id));
 }
 const noEdit = (v) => (isRemoteUser(v.owner_id) ? tr('Це відео друга з іншого пристрою — змінити його може лише він') : tr('Немає прав'));
 
@@ -72,15 +72,15 @@ function setEpisode(id, info) {
 r.get('/videos/series', (req, res) => {
   const { limit, offset } = page(req, 48, 200);
   const query = ` FROM video_episodes e JOIN videos v ON v.id = e.video_id
-    WHERE ulower(e.series) LIKE ? AND ${seenSql('v.owner_id')} GROUP BY v.owner_id, e.series`;
-  const like = '%' + str(req.query.q, 120).toLowerCase() + '%';
+    WHERE instr(ulower(e.series), ?) > 0 AND ${seenSql('v.owner_id')} GROUP BY v.owner_id, e.series`;
+  const text = str(req.query.q, 120).toLowerCase();
   const rows = q.all(`SELECT grouped.owner_id, grouped.series, grouped.episodes, grouped.seasons, grouped.poster, poster.thumb FROM (
     SELECT v.owner_id, e.series, COUNT(*) AS episodes, COUNT(DISTINCT e.season) AS seasons, MAX(v.id) AS latest,
     COALESCE(MAX(CASE WHEN v.thumb IS NOT NULL THEN v.id END), MAX(v.id)) AS poster
     ${query} ORDER BY latest DESC LIMIT ? OFFSET ?
-  ) grouped JOIN videos poster ON poster.id = grouped.poster ORDER BY grouped.latest DESC`, like, req.user.id, limit, offset);
+  ) grouped JOIN videos poster ON poster.id = grouped.poster ORDER BY grouped.latest DESC`, text, req.user.id, limit, offset);
   const owners = briefMap(rows.map((v) => v.owner_id));
-  res.json({ count: q.val(`SELECT COUNT(*) FROM (SELECT 1${query})`, like, req.user.id),
+  res.json({ count: q.val(`SELECT COUNT(*) FROM (SELECT 1${query})`, text, req.user.id),
     items: rows.map((row) => ({ ...row, owner: owners.get(row.owner_id), thumb: videoThumbUrl(row.thumb) })) });
 });
 
@@ -111,7 +111,7 @@ r.get('/videos', (req, res) => {
   const seasons = series ? q.all(`SELECT DISTINCT e.season ${viewerJoin} WHERE ${where.join(' AND ')} ORDER BY e.season`, ...args).map((s) => s.season) : [];
   if (season) add('e.season = ?', int(season));
   const search = str(req.query.q, 120).toLowerCase();
-  if (search) add("ulower(v.title || ' ' || COALESCE(v.description,'') || ' ' || COALESCE(e.series,'')) LIKE ?", '%' + search + '%');
+  if (search) add("instr(ulower(v.title || ' ' || COALESCE(v.description,'') || ' ' || COALESCE(e.series,'')), ?) > 0", search);
   if (list === 'later') add('w.later_at > 0');
   if (list === 'history') add('w.watched_at > 0');
   if (filter === 'ready') add("v.status = 'ready'");
@@ -258,7 +258,7 @@ r.get('/videos/:id', (req, res) => {
     ...likeInfo('video', v.id, req.user.id),
     owner: brief(getUser(v.owner_id)),
     can_edit: canEdit(v, req.user),
-    can_delete: v.owner_id === req.user.id || !!req.user.is_admin,
+    can_delete: v.owner_id === req.user.id || !!req.user.is_owner,
     comments: listComments('video', v.id, req.user, [v.owner_id]),
     more,
     progress: fresh.status === 'importing' ? importProgress(v.id) : undefined, // відео з диска: скільки копії вже готово
@@ -301,7 +301,7 @@ r.post('/videos/:id/thumb', photoUpload('thumb', 'thumbs'), async (req, res) => 
 
 r.delete('/videos/:id', async (req, res) => {
   const v = loadVideo(req.params.id);
-  if (v.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Немає прав'));
+  if (v.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Немає прав'));
   tx(() => deleteVideo(v));
   forgetViews(v.id);
   await mediaDeleted('video', v);

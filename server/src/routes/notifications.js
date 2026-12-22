@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { q } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { briefMap, brief, pushCounters } from '../models.js';
+import { briefMap, brief, pushCounters, videoThumbUrl } from '../models.js';
 import { page, mediaUrl, ids, int, fail } from '../util.js';
 import { renewedOf } from '../p2p/renewed.js';
-import { tr } from '../i18n.js';
+import { tr, stored } from '../i18n.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -44,7 +44,7 @@ r.get('/notifications', (req, res) => {
     }
     if (n.object_type === 'video') {
       const v = videos.get(n.object_id);
-      return v ? { text: v.title, image: mediaUrl(v.thumb) } : null;
+      return v ? { text: stored(v.title), image: videoThumbUrl(v.thumb) } : null;
     }
     return null;
   };

@@ -37,6 +37,14 @@ test('копія вузла — шифрування, перевірка, від
   assert.equal(run('verify').status, 1);
   assert.equal(run('restore', [dest + '2']).status, 1);
   assert.equal(fs.existsSync(dest + '2'), false);
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(source, 'uploads', 'bad:name.txt'), 'x');
+    fs.renameSync(backup, backup + '-damaged');
+    const invalid = run('create');
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /Некоректний шлях у копії/);
+    assert.equal(fs.existsSync(backup), false);
+  }
 });
 
 test('копія вузла з базою під назвою до перейменування — у копії вона вже під новою', (t) => {
@@ -44,14 +52,15 @@ test('копія вузла з базою під назвою до перейм�
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const source = path.join(tmp, 'source');
   fs.mkdirSync(source);
-  const db = new DatabaseSync(path.join(source, 'zdybanka.db'));
+  const db = new DatabaseSync(path.join(source, 'freetter.db'));
   db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY, login TEXT); INSERT INTO users VALUES (1, 'old-user')");
   db.close();
   const run = (...args) => spawnSync(process.execPath, ['server/backup.js', ...args], { encoding: 'utf8',
     env: { ...process.env, DATA_DIR: source, ZDYBANKA_PASSWORD_FILE: '', ZDYBANKA_PASSWORD: 'test password 000' } });
   const created = run('create', path.join(tmp, 'copy'));
   assert.equal(created.status, 0, created.stderr);
-  assert.ok(fs.existsSync(path.join(source, 'zdybanka.db')), 'саму базу копія не чіпає');
+  assert.ok(fs.existsSync(path.join(source, 'freetter.db')), 'саму базу копія не чіпає');
+  assert.equal(fs.existsSync(path.join(source, 'zdybanka.db')), false);
   const restored = run('restore', path.join(tmp, 'copy'), path.join(tmp, 'restored'));
   assert.equal(restored.status, 0, restored.stderr);
   const copy = new DatabaseSync(path.join(tmp, 'restored', 'zdybanka.db'), { readOnly: true });

@@ -6,7 +6,7 @@ import net from 'node:net';
 import { startServer } from './helpers.js';
 
 let srv;
-let admin;
+let owner;
 let olena;
 let fake; // «NAS»: приймає TCP-з’єднання на випадковому порту
 let fakePort;
@@ -19,7 +19,7 @@ before(async () => {
   srv = await startServer();
   // модулі сервера — лише після startServer: він задає тимчасову теку з даними (DATA_DIR), а config.js читає її один раз
   ({ hostsOf, scanPort, findNas, parseNbstat, nbstatQuery, fromMdns, isPrivate } = await import('../src/nasfind.js'));
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
 });
 
@@ -94,21 +94,21 @@ test('пошук: знайдені диски з адресою smb://, себе
   assert.ok(r.items[0].name, 'ім’я є завжди: NetBIOS, роутер чи хоча б IP');
 });
 
-test('запити: лише для адміністратора; без SMB на адресі — зрозуміла помилка', async () => {
-  assert.equal((await olena.get('/admin/library/nas')).status, 403);
-  assert.equal((await olena.post('/admin/library/nas/shares', { address: '127.0.0.1' })).status, 403);
-  const r = await admin.post('/admin/library/nas/shares', { address: `127.0.0.1:${fakePort}` });
+test('запити: лише для власника; без SMB на адресі — зрозуміла помилка', async () => {
+  assert.equal((await olena.get('/device/library/nas')).status, 403);
+  assert.equal((await olena.post('/device/library/nas/shares', { address: '127.0.0.1' })).status, 403);
+  const r = await owner.post('/device/library/nas/shares', { address: `127.0.0.1:${fakePort}` });
   assert.equal(r.status, 400);
   assert.match(r.body.error, /127\.0\.0\.1/);
-  assert.equal((await admin.post('/admin/library/nas/shares', { address: '' })).status, 400);
-  // папки всередині: лише для адміністратора, лише в спільній папці, без SMB — зрозуміла помилка
-  assert.equal((await olena.post('/admin/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}/Video` })).status, 403);
-  assert.match((await admin.post('/admin/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}` })).body.error, /спільну папку/);
-  const dirs = await admin.post('/admin/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}/Video/Фільми` });
+  assert.equal((await owner.post('/device/library/nas/shares', { address: '' })).status, 400);
+  // папки всередині: лише для власника, лише в спільній папці, без SMB — зрозуміла помилка
+  assert.equal((await olena.post('/device/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}/Video` })).status, 403);
+  assert.match((await owner.post('/device/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}` })).body.error, /спільну папку/);
+  const dirs = await owner.post('/device/library/nas/dirs', { url: `smb://127.0.0.1:${fakePort}/Video/Фільми` });
   assert.equal(dirs.status, 400);
   assert.match(dirs.body.error, /127\.0\.0\.1/);
-  // справа не в логіні — і адмінка логіна не просить
-  const add = await admin.post('/admin/library', { kind: 'video', path: `smb://127.0.0.1:${fakePort}/Video` });
+  // справа не в логіні — і вкладка логіна не просить
+  const add = await owner.post('/device/library', { kind: 'video', path: `smb://127.0.0.1:${fakePort}/Video` });
   assert.equal(add.status, 400);
   assert.equal(add.body.login, undefined);
 });

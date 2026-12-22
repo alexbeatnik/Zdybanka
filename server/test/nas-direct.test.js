@@ -10,7 +10,7 @@ const DISK = 'ZdTestDisk'; // такого диска в /Volumes немає —
 const nfd = (s) => s.normalize('NFD');
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nasd;
 let db;
@@ -21,7 +21,7 @@ before(async () => {
   srv = await startServer();
   db = (await import('../src/db.js')).q;
   direct = await import('../src/nasdirect.js');
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
   if (noSamba) return;
   nasd = await makeSamba({
@@ -92,15 +92,15 @@ test('перехід: неправильний пароль нічого не з
   db.run(watch, olena.user.id, ids.films, 'зниклий.mp4', 10, 0, null, now - 5);
   db.run('INSERT INTO library_tracks(folder_id, path, size, mtime, tagged, title) VALUES (?, ?, 1, 1, 1, ?)', ids.music, nfd('Їжак.wav'), 'Їжак');
 
-  // папка недоступна: адміністратору — натяк, що її можна підключити напряму, решті — лише причина
-  const off = await admin.get(`/library/${ids.films}/browse`);
+  // папка недоступна: власнику — натяк, що її можна підключити напряму, решті — лише причина
+  const off = await owner.get(`/library/${ids.films}/browse`);
   assert.deepEqual([off.status, off.body.system], [503, true]);
   assert.equal((await olena.get(`/library/${ids.films}/browse`)).body.system, undefined);
-  const items = (await admin.get('/admin/library')).body.items;
+  const items = (await owner.get('/device/library')).body.items;
   assert.deepEqual(items.map((f) => [f.id, f.system]), [[ids.films, true], [ids.music, true], [ids.gone, true], [ids.local, false]].sort((a, b) => items.findIndex((f) => f.id === a[0]) - items.findIndex((f) => f.id === b[0])));
 
   const address = `smb://127.0.0.1:${nasd.port}/${DISK}`;
-  const go = (id, body, who = admin) => who.post(`/admin/library/${id}/direct`, body);
+  const go = (id, body, who = owner) => who.post(`/device/library/${id}/direct`, body);
   assert.equal((await go(ids.films, { address }, olena)).status, 403);
   assert.equal((await go(ids.local, { address })).status, 400, 'звичайна тека');
   assert.match((await go(ids.films, {})).body.error, /Вкажіть адресу NAS/);
@@ -136,7 +136,7 @@ test('вписали адресу самої папки, а не диска; л�
   for (const address of [`smb://${nas}/${DISK}/Video`, nas]) {
     db.run('DELETE FROM library_folders');
     const id = folder('Фільми', `/Volumes/${DISK}/Video`, 'video');
-    const r = await admin.post(`/admin/library/${id}/direct`, { address, user: USER, password: PASS });
+    const r = await owner.post(`/device/library/${id}/direct`, { address, user: USER, password: PASS });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(row(id).path, `smb://${nas}/${DISK}/Video`);
   }

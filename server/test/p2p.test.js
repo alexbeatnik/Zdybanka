@@ -12,7 +12,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { client, form, file, waitFor } from './helpers.js';
+import { client, form, file, waitFor, addAccount } from './helpers.js';
 import { WebSocket } from 'ws';
 import { png, wav, video, hasFfmpeg, tgPage } from './fixtures.js';
 
@@ -49,8 +49,13 @@ async function startNode(name, extraEnv = {}) {
     stderr: () => stderr,
     stdout: () => stdout,
     async register(login, first, last = '') {
-      const r = await client(base).post('/auth/register', { login, password: 'secret123', first_name: first, last_name: last });
-      assert.equal(r.status, 201, JSON.stringify(r.body));
+      let r = await client(base).post('/auth/register', { login, password: 'secret123', first_name: first, last_name: last });
+      if (r.status === 403) { // пристрій уже має власника
+        addAccount(dataDir, login, first, last);
+        r = await client(base).post('/auth/login', { login, password: 'secret123' });
+        await client(base, r.body.token).patch('/me', { last_name: last }); // запис у журналі: ключі є, сусіди її бачать
+      }
+      assert.ok(r.body.token, JSON.stringify(r.body));
       return Object.assign(client(base, r.body.token), { user: r.body.user, token: r.body.token, node });
     },
     async stop() {
@@ -100,7 +105,7 @@ async function befriend(a, b, { timeout } = {}) {
   return { remoteOnA: req.body.user_id, remoteOnB: incoming.id };
 }
 
-test('два вузли: знайомство з кодом, дописи, фото, коментарі, вподобання, профіль', async () => {
+test('два вузли: знайомство з кодом, дописи, фото, коментарі, вподобання, профіль', async (t) => {
   const [na, nb] = await Promise.all([startNode('Анни'), startNode('Богдана')]);
   const anna = await na.register('anna', 'Анна', 'Коваль');
   const bohdan = await nb.register('bohdan', 'Богдан', 'Мельник');
@@ -202,9 +207,17 @@ test('два вузли: знайомство з кодом, дописи, фо�
   assert.equal(dialog.last_message.text, 'Привіт, Анно! Як Карпати?');
   assert.equal(dialog.unread, 1);
   await waitFor(async () => (await bohdan.get(`/messages/${remoteOnB}`)).body.items.at(-1).delivery === 'done');
+  const receipts = [];
+  const ws = new WebSocket(`${nb.base.replace('http', 'ws')}/ws?token=${bohdan.token}`);
+  t.after(() => ws.terminate());
+  ws.on('message', (raw) => receipts.push(JSON.parse(raw)));
+  await waitFor(() => receipts.some((e) => e.type === 'hello'));
   const chat = await anna.get(`/messages/${remoteOnA}`);
   assert.equal(chat.body.peer.p2p, true);
   await waitFor(async () => (await bohdan.get(`/messages/${remoteOnB}`)).body.items.at(-1).is_read);
+  const read = await waitFor(() => receipts.find((e) => e.type === 'messages_read'));
+  assert.deepEqual(read.data.ids, [sent.id]);
+  ws.close();
 
   // Анна відповідає з фото й надсилає пісню (аудіо — окремим зашифрованим файлом)
   const pic = png(24, 24, () => [20, 120, 200]);
@@ -727,7 +740,7 @@ test('свої пристрої: Telegram-канали й підписки на 
     const [nl, np] = await Promise.all([startNode('Ноут', env), startNode('Телефон', env)]);
     const lena = await nl.register('lena', 'Олена', 'Мельник');
     // на ноутбуці вже є канал, і Олена на нього підписана
-    assert.equal((await lena.post('/admin/telegram', { username: '@dnipro_news' })).status, 201);
+    assert.equal((await lena.post('/device/telegram', { username: '@dnipro_news' })).status, 201);
     const dn = await waitFor(async () => (await lena.get('/news')).body.channels.find((c) => c.username === 'dnipro_news'));
     assert.equal((await lena.post(`/news/${dn.id}/subscribe`)).status, 200);
 
@@ -737,7 +750,7 @@ test('свої пристрої: Telegram-канали й підписки на 
     assert.equal((await lena2.get('/server-info')).body.news, true, 'у меню телефона — «Новини»');
 
     // на телефоні — ще канал і відписка від першого: ноутбук дізнається, коли вони знову зустрінуться
-    assert.equal((await lena2.post('/admin/telegram', { username: 't.me/kyiv_news' })).status, 201);
+    assert.equal((await lena2.post('/device/telegram', { username: 't.me/kyiv_news' })).status, 201);
     const dn2 = (await lena2.get('/news')).body.channels.find((c) => c.username === 'dnipro_news');
     assert.equal((await lena2.del(`/news/${dn2.id}/subscribe`)).status, 200);
     await waitFor(async () => {
@@ -748,12 +761,12 @@ test('свої пристрої: Telegram-канали й підписки на 
     assert.ok(!(await lena.get('/feed')).body.items.some((p) => p.text === 'Світло дали'), 'відписалася — у стрічці ноутбука його вже немає');
 
     // прибраний на ноутбуці канал зникає й на телефоні
-    assert.equal((await lena.del('/admin/telegram/kyiv_news')).status, 200);
+    assert.equal((await lena.del('/device/telegram/kyiv_news')).status, 200);
     await waitFor(async () => {
       await lena2.post('/p2p/sync');
-      return !(await lena2.get('/admin/telegram')).body.items.some((c) => c.username === 'kyiv_news');
+      return !(await lena2.get('/device/telegram')).body.items.some((c) => c.username === 'kyiv_news');
     }, { timeout: 30000 });
-    assert.ok((await lena2.get('/admin/telegram')).body.items.some((c) => c.username === 'dnipro_news'), 'інший канал лишився');
+    assert.ok((await lena2.get('/device/telegram')).body.items.some((c) => c.username === 'dnipro_news'), 'інший канал лишився');
 
     // телефон зі старою версією забрав лист про канали, не зрозумівши його (тут — стерли все про канали),
     // а потім оновився: після запуску він сам питає ноутбук, які канали, і отримує їх знову
@@ -769,10 +782,10 @@ test('свої пристрої: Telegram-канали й підписки на 
     await waitFor(async () => {
       await lena.post('/p2p/sync');
       await lena3.post('/p2p/sync');
-      return (await lena3.get('/admin/telegram')).body.items.some((c) => c.username === 'dnipro_news');
+      return (await lena3.get('/device/telegram')).body.items.some((c) => c.username === 'dnipro_news');
     }, { timeout: 30000 });
 
-    // канал дописали в базу ноутбука повз адмінку (листа телефону тоді не було): після запуску ноутбук бачить,
+    // канал дописали в базу ноутбука повз налаштування (листа телефону тоді не було): після запуску ноутбук бачить,
     // що список каналів не такий, як він востаннє надсилав, і шле його телефону знову
     await nl.stop();
     const ldb = new DatabaseSync(path.join(nl.dataDir, 'zdybanka.db'));
@@ -783,7 +796,7 @@ test('свої пристрої: Telegram-канали й підписки на 
     await waitFor(async () => {
       await lenaL.post('/p2p/sync');
       await lena3.post('/p2p/sync');
-      return (await lena3.get('/admin/telegram')).body.items.some((c) => c.username === 'lviv_news');
+      return (await lena3.get('/device/telegram')).body.items.some((c) => c.username === 'lviv_news');
     }, { timeout: 30000 });
 
     // канал дописали в базу, не перезапускаючи ноутбук: звичайна перевірка — раз на 10 хвилин, а
@@ -797,7 +810,7 @@ test('свої пристрої: Telegram-канали й підписки на 
     assert.equal(forced.body.near, 1, 'телефон поруч');
     await waitFor(async () => {
       await lena3.post('/p2p/sync');
-      return (await lena3.get('/admin/telegram')).body.items.some((c) => c.username === 'odesa_news');
+      return (await lena3.get('/device/telegram')).body.items.some((c) => c.username === 'odesa_news');
     }, { timeout: 20000 });
   } finally {
     tg.close();
@@ -1138,6 +1151,42 @@ test('годинник на пристрої друга поспішає на 3 
   await borys.post('/wall', form({ text: 'Допис з поспішним годинником' }));
   const post = await waitFor(async () => (await anya.get('/feed')).body.items.find((p) => p.text === 'Допис з поспішним годинником'), { timeout: 3000 });
   assert.ok(post.created_at <= Math.floor(Date.now() / 1000) + 1, 'допис не «з майбутнього»');
+});
+
+test('аватарка з готового фото доходить до друга, а видалили це фото — зникає і в нього', async () => {
+  const [na, nb] = await Promise.all([startNode('Аватарка-А'), startNode('Аватарка-Б')]);
+  const anna = await na.register('anna', 'Анна');
+  const bohdan = await nb.register('bohdan', 'Богдан');
+  await anna.post('/p2p/connect', { address: nb.base });
+  const { remoteOnB: annaId } = await befriend(anna, bohdan);
+  const avatar = async () => (await bohdan.get(`/users/${annaId}`)).body.avatar;
+
+  // 1. Фото з альбому: у журналі його не було
+  const album = (await anna.post('/albums', { title: 'Портрети' })).body;
+  const f = new FormData();
+  f.append('photos', file('me.png', png(32, 32, () => [40, 90, 160]), 'image/png'));
+  const photo = (await anna.post(`/albums/${album.id}/photos`, f)).body.items[0];
+  assert.equal((await anna.post(`/photos/${photo.id}/avatar`)).status, 200);
+  const first = await waitFor(avatar);
+
+  // 2. Фото з допису: у друга воно вже є — та сама фотографія, без копії
+  const post = (await anna.post('/wall', form({ text: 'Нова зачіска', photo: file('new.png', png(40, 30), 'image/png'), width: 40, height: 30 }))).body;
+  const onB = await waitFor(async () => (await bohdan.get(`/wall?owner_id=${annaId}`)).body.items[0]);
+  const photos = async () => (await bohdan.get(`/users/${annaId}`)).body.counters.photos;
+  const count = await photos();
+  await anna.post(`/photos/${post.photo.id}/avatar`);
+  const second = await waitFor(async () => {
+    const a = await avatar();
+    return a !== first && a;
+  });
+  assert.equal(second, onB.photo.url);
+  assert.equal(await photos(), count);
+
+  // 3. Знову фото з альбому, а тоді фото видалено
+  await anna.post(`/photos/${photo.id}/avatar`);
+  await waitFor(async () => (await avatar()) === first);
+  assert.equal((await anna.del(`/photos/${photo.id}`)).status, 200);
+  await waitFor(async () => (await avatar()) === null);
 });
 
 test('обкладинка й закріплений допис доходять до друга; прибрані — зникають і в нього', async () => {

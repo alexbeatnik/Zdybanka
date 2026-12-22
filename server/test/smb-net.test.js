@@ -11,7 +11,7 @@ const big = crypto.randomBytes(8 * 1024 * 1024);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nas;
 let proxy;
@@ -21,7 +21,7 @@ let fileUrl;
 before(async () => {
   srv = await startServer();
   if (noSamba) return;
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
   nas = await makeSamba({
     files: { 'Video/Фільм.mp4': big, 'Video/Серіали/Серія 1.mp4': 'x' },
@@ -29,7 +29,7 @@ before(async () => {
     pass: PASS,
   });
   proxy = await faultProxy(nas.port);
-  const r = await admin.post('/admin/library', { name: 'Фільми', path: `smb://127.0.0.1:${proxy.port}/Video`, kind: 'video', user: USER, password: PASS });
+  const r = await owner.post('/device/library', { name: 'Фільми', path: `smb://127.0.0.1:${proxy.port}/Video`, kind: 'video', user: USER, password: PASS });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   films = r.body;
   const { signedUrl } = await import('../src/library.js');
@@ -167,6 +167,16 @@ test('старе з’єднання мовчить, а нові NAS прийм�
   assert.ok(Date.now() - back < 15000, `ожило за ${Date.now() - back} мс`);
 });
 
+test('одночасні перші запити до NAS відкривають одне з’єднання', { skip: noSamba }, async () => {
+  const { smbCloseAll, smbStat } = await import('../src/smb.js');
+  smbCloseAll();
+  const opened = proxy.opened;
+  const folder = { path: 'smb://127.0.0.1:' + proxy.port + '/Video', smb_user: USER, smb_pass: PASS };
+  const stats = await Promise.all([smbStat(folder), smbStat(folder), smbStat(folder)]);
+  assert.ok(stats.every((st) => st.isDir));
+  assert.equal(proxy.opened, opened + 1);
+});
+
 test('швидкість: і на дроті, і на Wi‑Fi із затримкою фільм 1080p іде швидше, ніж його дивляться', { skip: noSamba }, async () => {
   await healthy();
   const speed = async () => {
@@ -175,9 +185,11 @@ test('швидкість: і на дроті, і на Wi‑Fi із затрим�
     assert.ok(r.buf.equals(big));
     return big.length / 1024 / 1024 / ((Date.now() - t) / 1000);
   };
-  const wire = await speed();
+  // Медіана трьох послідовних читань: разова пауза під час інших тестів не визначає результат.
+  const median = async () => [await speed(), await speed(), await speed()].sort((a, b) => a - b)[1];
+  const wire = await median();
   proxy.set({ latency: 2 }); // ~4 мс туди й назад — звичайний домашній Wi‑Fi
-  const wifi = await speed();
+  const wifi = await median();
   console.log(`# NAS: дріт ${wire.toFixed(1)} МБ/с, Wi‑Fi (4 мс) ${wifi.toFixed(1)} МБ/с`);
   // пороги з запасом: тести йдуть паралельно й ділять процесор (на вільній машині — ~35 і ~9 МБ/с)
   assert.ok(wire > 8, `дріт: ${wire.toFixed(1)} МБ/с`);

@@ -21,7 +21,7 @@ function birthdayShort(s) {
 
 function siteLink(s) {
   if (!s) return '';
-  const href = /^https?:\/\//.test(s) ? s : `http://${s}`;
+  const href = /^https?:\/\//i.test(s) ? s : `http://${s}`;
   return html`<a href="${href}" target="_blank" rel="noopener noreferrer">${s}</a>`;
 }
 
@@ -123,7 +123,7 @@ export async function profilePage(ctx) {
       <div class="hero_row">
         ${avatarBlock(u, self, style)}
         <div class="hero_main">
-          <h1 class="hero_name">${u.name}${u.is_admin ? html`<span class="badge">адмін</span>` : ''}
+          <h1 class="hero_name">${u.name}
             ${!self ? html`<span class="hero_seen${u.online ? ' on' : ''}">${lastSeenText(u)}</span>` : ''}</h1>
           ${statusBlock(u, self)}
           ${chips.length ? html`<div class="hero_chips">${chips}</div>` : ''}

@@ -148,7 +148,7 @@ export async function upload(path, formData, onProgress, method = 'POST') {
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
       else {
         if (xhr.status === 401 && requestToken && requestToken === token) unauthorizedHandler();
-        reject(new ApiError(data.error || (xhr.status === 413 ? tr('Файл завеликий') : tr`Помилка ${xhr.status}`), xhr.status));
+        reject(new ApiError(data.error || (xhr.status === 413 ? tr('Файл завеликий') : tr`Помилка ${xhr.status}`), xhr.status, data));
       }
     };
     xhr.onerror = () => reject(new ApiError(tr('Немає зв’язку з сервером'), 0));

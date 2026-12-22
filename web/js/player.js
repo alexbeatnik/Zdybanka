@@ -1,6 +1,6 @@
 // Глобальний аудіоплеєр: грає, поки ви ходите сайтом (сторінки не перезавантажуються).
 import { reload } from './router.js';
-import { media, del, emit, post, put, api } from './api.js';
+import { media, del, emit, post, put, api, getToken } from './api.js';
 import { html, $$, action, fdur, fdate, showError, toast, popover } from './ui.js';
 import { collectionActions } from './components/music-library.js';
 import { icon } from './icons.js';
@@ -72,8 +72,39 @@ export function savePosition(queueChanged = false) {
   });
   return cp.pending;
 }
-window.addEventListener('pagehide', () => savePosition());
-document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
+// Випуск подкасту: де людина зупинилася, пам’ятає сервер (server/src/podcasts.js). heard — випуск, що зараз звучить, і коли
+// його позицію записали востаннє; поки новий файл відкривається, він порожній — інакше записали б позицію не того випуску.
+let heard = null;
+function saveHeard(done = false) {
+  if (!heard) return;
+  const session = heard;
+  const { track } = session;
+  const position = audio.currentTime;
+  if (session.position === position && session.done === done) return session.pending;
+  Object.assign(session, { position, done, at: Date.now() });
+  if (done) track.resume_at = 0; // повтор може початися раніше, ніж прийде відповідь
+  const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration || 0;
+  const token = getToken();
+  const pending = api(`/podcasts/episodes/${track.episode}/progress`, { method: 'PUT', body: { position, duration, ...(done && { done }) }, keepalive: true }).then((r) => {
+    if (session.pending !== pending || token !== getToken()) return;
+    Object.assign(track, { resume_at: r.position, done: r.done });
+    emit('episode_progress', { id: track.episode, resume_at: r.position, done: r.done });
+  }).catch(() => {
+    if (session.pending === pending) session.position = undefined;
+  });
+  session.pending = pending;
+  return pending;
+}
+function leaveEpisode() {
+  saveHeard();
+  heard = null;
+}
+
+export function saveAll() {
+  return heard ? saveHeard(audio.ended) : savePosition();
+}
+window.addEventListener('pagehide', saveAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
 
 const state = { list: [], index: -1, shuffle: false, repeat: false };
 audio.volume = Number(localStorage.getItem('zd_volume') ?? 0.8);
@@ -90,6 +121,7 @@ const sharedHint = () => toast(tr('Щоб слухати окремо, споч�
 
 export function attachSession(controller) {
   savePosition();
+  leaveEpisode();
   checkpoint = null;
   cancelMix();
   if (!shared) {
@@ -204,12 +236,14 @@ export function playList(tracks, index = 0) {
 export function play(index, position = 0) {
   const t = state.list[index];
   if (!t) return;
+  leaveEpisode();
   cancelMix();
   sound.connect(audio);
   checkpoint = null;
   state.index = index;
   audio.src = media(playUrl(t)); // збережене на комп’ютері — з диска
-  if (position > 0) audio.currentTime = position;
+  const from = position || t.resume_at || 0; // випуск подкасту — з місця, де зупинилися
+  if (from > 0) audio.currentTime = from;
   audio.play().catch(() => {});
   updateMediaSession(t);
   changed();
@@ -263,6 +297,7 @@ export function next(auto = false) {
   if (!state.list.length) return;
   const i = nextIndex(auto);
   if (i < 0) {
+    leaveEpisode();
     cancelMix();
     // кінець списку — зупиняємось на початку
     state.index = 0;
@@ -287,11 +322,11 @@ function cancelMix() {
 }
 
 async function maybeMix() {
-  if (!sound.fade || shared || mix || audio.paused || audio.seeking || !current()) return;
+  if (!sound.fade || shared || mix || audio.paused || audio.seeking || !current() || current().episode) return;
   const left = audio.duration - audio.currentTime;
   if (!(left > 0 && left <= Math.min(sound.fade, audio.duration / 2))) return;
   const i = nextIndex(true);
-  if (i < 0 || !sound.connect(audio) || !sound.connect(spare)) return;
+  if (i < 0 || state.list[i].episode || !sound.connect(audio) || !sound.connect(spare)) return;
   const job = mix = {};
   spare.src = media(playUrl(state.list[i]));
   spare.volume = audio.volume;
@@ -362,6 +397,7 @@ action('player-sleep', (el) => popover(el, [15, 30, 45, 60, 0].map((minutes) => 
 }))));
 
 export function stop() {
+  leaveEpisode();
   checkpoint = null;
   cancelMix();
   shared?.reset();
@@ -432,7 +468,7 @@ export function updateUI() {
     bar.tabIndex = guest ? -1 : 0;
     bar.setAttribute('aria-disabled', String(guest));
   }
-  for (const link of $$('.pl_title')) link.href = shared ? sharedHref : '#/audio';
+  for (const link of $$('.pl_title')) link.href = shared ? sharedHref : t?.href || '#/audio';
   for (const link of $$('a.pl_cover')) link.href = shared ? sharedHref : '#/media';
   document.body.classList.toggle('has_player', !!t);
   document.body.classList.toggle('player_playing', !!t && !audio.paused);
@@ -506,17 +542,26 @@ onTrack('play', () => {
   changed(false);
 });
 onTrack('playing', beginPlayback);
+onTrack('playing', () => {
+  const t = current();
+  if (t?.episode && !shared && heard?.track !== t) heard = { track: t, at: Date.now() };
+});
 onTrack('timeupdate', () => {
   if (checkpoint && !audio.paused && Date.now() - checkpoint.last >= 15000) savePosition();
+  if (heard && !audio.paused && Date.now() - heard.at >= 15000) saveHeard();
 });
 let seekTimer;
 onTrack('seeked', () => {
   clearTimeout(seekTimer);
   const cp = checkpoint;
-  if (cp) seekTimer = setTimeout(() => { if (cp === checkpoint) savePosition(); }, 250);
+  const episode = heard;
+  if (cp || episode) seekTimer = setTimeout(() => {
+    if (cp === checkpoint && episode === heard) saveAll();
+  }, 250);
 });
 onTrack('pause', () => {
-  savePosition();
+  if (audio.ended) savePosition(); // випуск, дослуханий до кінця, запише подія ended
+  else saveAll();
   cancelMix();
   changed(false);
 });
@@ -527,6 +572,8 @@ onTrack('progress', updateProgress);
 onTrack('loadedmetadata', updateProgress);
 onTrack('ended', () => {
   savePosition();
+  saveHeard(true);
+  heard = null;
   checkpoint = null;
   next(true);
 });
@@ -555,9 +602,7 @@ action('audio-more', (el) => {
   const remove = row.querySelector('.ar_del');
   popover(el, [
     shared && track?.status !== 'fetch' && Number.isSafeInteger(track?.id) && track.id > 0 && { text: tr('У спільну чергу'), icon: 'plus', onClick: () => shared.add(track.id) },
-    !shared && track && track.status !== 'fetch' && { text: tr('Грати наступним'), icon: 'next', onClick: () => enqueue(track, true) },
-    !shared && track && track.status !== 'fetch' && { text: tr('У кінець черги'), icon: 'plus', onClick: () => enqueue(track, false) },
-    { text: tr('Відкрити чергу'), icon: 'playlist', href: shared ? sharedHref : '#/media' },
+    ...queueActions(track),
     ...collectionActions(track, row),
     edit && { text: tr('Змінити обкладинку'), icon: 'image', upload: 'track-cover', accept: 'image/*', data: { id: edit.dataset.id } },
     edit && track?.cover && { text: tr('Прибрати обкладинку'), icon: 'x', onClick: async () => {
@@ -569,6 +614,16 @@ action('audio-more', (el) => {
     remove && { text: tr('Прибрати з моєї музики'), icon: 'x', danger: true, onClick: () => remove.click() },
   ]);
 });
+
+/** Пункти меню треку про чергу. */
+export function queueActions(track) {
+  const can = !shared && track && track.status !== 'fetch';
+  return [
+    can && { text: tr('Грати наступним'), icon: 'next', onClick: () => enqueue(track, true) },
+    can && { text: tr('У кінець черги'), icon: 'plus', onClick: () => enqueue(track, false) },
+    { text: tr('Відкрити чергу'), icon: 'playlist', href: shared ? sharedHref : '#/media' },
+  ];
+}
 
 function enqueue(track, first) {
   if (!current()) return playList([track]);

@@ -9,6 +9,7 @@ import { resumeDiskVideos } from './src/diskvideos.js';
 import { startTelegram } from './src/telegram.js';
 import { startFamilyReminders } from './src/family-reminders.js';
 import { startMusic } from './src/music.js';
+import { startPodcasts } from './src/podcasts.js';
 import { setSelfUrl } from './src/library.js';
 import { startP2P, stopP2P, sayGoodbye } from './src/p2p/net.js';
 import { setRestart, RESTART_CODE } from './src/reset.js';
@@ -44,7 +45,7 @@ server.listen(config.port, config.host, () => {
       if (a.family === 'IPv4' && !a.internal) console.log(tr`    http://${a.address}:${config.port}   ← для інших пристроїв у мережі`);
     }
   }
-  if (!users) console.log(tr('\n  Користувачів ще немає — перший зареєстрований стане власником пристрою (адміністратором).'));
+  if (!users) console.log(tr('\n  Користувачів ще немає — хто зареєструється, стане власником пристрою.'));
   console.log('');
   // запущено із застосунку для комп’ютера (desktop/): сказати йому, що сервер готовий
   process.parentPort?.postMessage({ type: 'ready', port: server.address().port });
@@ -56,6 +57,7 @@ server.listen(config.port, config.host, () => {
   resumeDiskVideos();
   startTelegram();
   startMusic();
+  startPodcasts();
   startFamilyReminders();
   startP2P(server.address().port);
 });

@@ -3,7 +3,7 @@
 // Вони йдуть не журналом (його читають друзі), а листами sync лише для своїх пристроїв (mail.js):
 // { k: 'tg', u, added, sub, t }, де u — канал, added — він у списку, sub — людина підписана (його новини в стрічці),
 // t — коли це стало так (мс). На кожен канал перемагає пізніший стан, тож пристрої сходяться, хоч би в якому
-// порядку дійшли листи. Додає й прибирає канали на пристрої лише його адміністратор (на своєму пристрої — сама людина),
+// порядку дійшли листи. Додає й прибирає канали на пристрої лише його власник,
 // а підписку отримує будь-хто.
 import crypto from 'node:crypto';
 import { q, getSetting, setSetting } from '../db.js';
@@ -60,7 +60,7 @@ export function stateOf(userId) {
     if (g && !g.added) items.push({ k: 'tg', u: c.username, added: false, sub: false, t: g.t });
     else items.push({ k: 'tg', u: c.username, added: true, sub: c.community_id ? !!c.member : !!g?.sub, t: g?.t || c.added_at * 1000 });
   }
-  // канали, яких на цьому пристрої немає (людина тут не адміністратор чи канал прибрали): її останнє рішення як є
+  // канали, яких на цьому пристрої немає (людина тут не власник чи канал прибрали): її останнє рішення як є
   for (const g of mine.values()) items.push({ k: 'tg', u: g.username, added: !!g.added, sub: !!(g.added && g.sub), t: g.t });
   return items.sort((a, b) => (a.u.toLowerCase() < b.u.toLowerCase() ? -1 : 1));
 }
@@ -70,7 +70,7 @@ const digest = (items) => crypto.createHash('sha256').update(JSON.stringify(item
 
 /**
  * Своїм пристроям — увесь стан, якщо він не такий, як той, що ми їм востаннє надсилали: щойно приєднаному пристрою,
- * після оновлення, і коли канали змінилися повз адмінку (скажімо, їх дописали в базу) — інакше ті не дійшли б.
+ * після оновлення, і коли канали змінилися повз налаштування (скажімо, їх дописали в базу) — інакше ті не дійшли б.
  * Для кожного свого пристрою пам’ятаємо відбиток надісланого (давніше — лише список пристроїв: тоді шлемо ще раз).
  * ask — ще й попросити їхній: пристрій зі старою версією міг забрати наш лист, не зрозумівши його, а тепер оновився.
  */
@@ -122,10 +122,10 @@ function apply(userId, it) {
   const added = !!it.added;
   const sub = added && !!it.sub;
   store(userId, username, added, sub, t);
-  const admin = !!q.val('SELECT is_admin FROM users WHERE id = ?', userId);
+  const owner = !!q.val('SELECT is_owner FROM users WHERE id = ?', userId);
   const ch = q.get('SELECT * FROM tg_channels WHERE username = ?', username);
   if (!ch) {
-    if (!added || !admin) return false;
+    if (!added || !owner) return false;
     q.run('INSERT INTO tg_channels(username, added_at) VALUES (?, ?)', username, Math.floor(Date.now() / 1000));
     // підписку додасть telegram.js, щойно з’явиться спільнота каналу (після першого завантаження)
     if (config.telegram) importChannel(username).catch(() => {});
@@ -133,7 +133,7 @@ function apply(userId, it) {
   }
   if (ch.community_id) setSub(userId, ch.community_id, sub);
   // прибрати сам канал — якщо на цьому пристрої його більше ніхто не читає
-  if (!added && admin && !(ch.community_id && q.get("SELECT 1 FROM community_members WHERE community_id = ? AND role = 'member'", ch.community_id))) {
+  if (!added && owner && !(ch.community_id && q.get("SELECT 1 FROM community_members WHERE community_id = ? AND role = 'member'", ch.community_id))) {
     removeChannel(ch.username);
   }
   return true;

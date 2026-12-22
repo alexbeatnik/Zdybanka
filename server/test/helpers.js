@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 /**
  * Підняти сервер у цьому процесі. Модулі сервера читають налаштування під час імпорту,
@@ -26,8 +27,22 @@ export async function startServer(env = {}) {
     base,
     dataDir,
     anon: client(base),
-    /** Зареєструвати людину й повернути клієнта від її імені. */
+    /**
+     * Клієнт від імені нової людини. Перша реєструється, як і в житті. Один пристрій — одна людина, тож решта — це старий
+     * сервер, де облікових записів уже було кілька: такі з’являються просто в базі.
+     */
     async register(login, first = login, last = '', extra = {}) {
+      const { q } = await import('../src/db.js');
+      if (q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0 AND is_remote = 0')) {
+        const { hashPassword, createToken } = await import('../src/auth.js');
+        const { p2pIdOf } = await import('../src/p2p/store.js');
+        const t = Math.floor(Date.now() / 1000);
+        const { id } = q.run('INSERT INTO users(login, password_hash, first_name, last_name, sex, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          login, hashPassword('secret123'), first, last, extra.sex || 0, t, t);
+        await p2pIdOf(id);
+        const token = createToken(id);
+        return Object.assign(client(base, token), { user: (await client(base, token).get('/me')).body.user, token });
+      }
       const r = await client(base).post('/auth/register', { login, password: 'secret123', first_name: first, last_name: last, ...extra });
       if (r.status !== 201) throw new Error(`register ${login}: ${r.status} ${JSON.stringify(r.body)}`);
       return Object.assign(client(base, r.body.token), { user: r.body.user, token: r.body.token });
@@ -50,7 +65,9 @@ export async function startServer(env = {}) {
     },
     async close() {
       await this.idle();
-      wss.close();
+      // Обробники закриття WebSocket записують час останньої активності у ще відкриту базу.
+      for (const ws of wss.clients) ws.terminate();
+      await new Promise((resolve) => wss.close(resolve));
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
       db.close();
@@ -99,6 +116,22 @@ export function form(fields) {
 }
 
 export const file = (name, data, type) => new File([data], name, { type });
+
+/**
+ * Ще одна людина на вже зайнятому пристрої (старий сервер, де облікових записів було кілька), коли сервер — окремий
+ * процес: дописуємо її в базу з паролем власника.
+ */
+export function addAccount(dataDir, login, first, last = '') {
+  const d = new DatabaseSync(path.join(dataDir, 'zdybanka.db'));
+  try {
+    d.exec('PRAGMA busy_timeout = 5000');
+    const t = Math.floor(Date.now() / 1000);
+    d.prepare(`INSERT INTO users(login, password_hash, first_name, last_name, created_at, last_seen)
+      SELECT ?, password_hash, ?, ?, ?, ? FROM users WHERE is_owner = 1`).run(login, first, last, t, t);
+  } finally {
+    d.close();
+  }
+}
 
 /** Файл зник з диска (сервер видаляє файли асинхронно, вже після відповіді). */
 export const gone = (file) => waitFor(() => !fs.existsSync(file), { timeout: 3000, step: 20 }).then(() => true, () => false);

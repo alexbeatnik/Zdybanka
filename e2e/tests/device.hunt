@@ -1,0 +1,20 @@
+@title: device
+@context: Олена дивиться налаштування свого пристрою: папки з диска, новини й скільки всього зберігається. Адміністратора й списку людей тут немає.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Вкладка «Цей пристрій»
+    NAVIGATE to '{site}/#/settings'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/settings'
+    CLICK the 'Цей пристрій' link
+    VERIFY that 'Відео, музика й фото з диска' is present
+    VERIFY that 'Новини з Telegram' is present
+    VERIFY that 'Стиснення медіа' is present
+
+STEP 2: Без ролей і чужих облікових записів
+    VERIFY that 'Адміністрування' is NOT present
+    VERIFY that 'адмін' is NOT present
+    VERIFY that 'Дозволити іншим реєструватися' is NOT present
+
+DONE.

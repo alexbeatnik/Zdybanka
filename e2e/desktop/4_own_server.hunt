@@ -8,7 +8,7 @@ STEP 1: Запустити сервер на цьому комп’ютері
     CLICK the 'Змінити сервер' button
     FILL 'Порт сервера' field with '{own_port}'
     CLICK the 'Запустити сервер тут' button
-    VERIFY that 'стане його власником' is present
+    VERIFY that 'Це буде ваш пристрій' is present
 
 STEP 2: Перший користувач
     FILL 'Ім’я' field with 'Олексій'
@@ -22,7 +22,7 @@ STEP 3: Адреса для телефонів та інших комп’юте
     CLICK the 'Налаштування' link
     VERIFY that 'Сервер на цьому комп’ютері' is present
     VERIFY that 'Сервер працює.' is present
-    VERIFY that 'Адміністрування' is present
+    VERIFY that 'Цей пристрій' is present
     CLICK the 'Журнал сервера' button
     VERIFY that 'Здибанка: сервер запущено.' is present
     CLICK the 'Закрити' button

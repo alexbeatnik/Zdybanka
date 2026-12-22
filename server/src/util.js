@@ -37,11 +37,25 @@ export function page(req, defLimit = 20, maxLimit = 100) {
 export function removeUpload(rel) {
   if (!rel) return;
   const full = path.join(UPLOAD_DIR, rel);
-  if (!full.startsWith(UPLOAD_DIR)) return;
+  if (!full.startsWith(UPLOAD_DIR + path.sep)) return;
   fs.unlink(full, () => {});
 }
 
 export const mediaUrl = (rel) => (rel ? `/media/${rel}` : null);
+
+const ENT = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', laquo: '«', raquo: '»', mdash: '—', ndash: '–', hellip: '…',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', bdquo: '„', bull: '•', middot: '·',
+};
+/** Замінити HTML-коди символів (&amp;, &#1071;…) самими символами. */
+export const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
+  if (e[0] === '#') {
+    const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  }
+  const name = e.toLowerCase();
+  return Object.hasOwn(ENT, name) ? ENT[name] : all;
+});
 
 /** JSON-масив id для json_each() в SQL. */
 export const ids = (arr) => JSON.stringify([...new Set(arr.filter((x) => x !== null && x !== undefined).map(Number))]);

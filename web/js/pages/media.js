@@ -32,6 +32,7 @@ export async function mediaPage(ctx) {
         <a href="#/audio?view=playlists">${icon('playlist', 16)}Плейлисти</a>
         <a href="#/audio?view=favorites">${icon('heart', 16)}Улюблені</a>
         <a href="#/audio?view=history">${icon('clock', 16)}Історія</a>
+        ${window.SERVER_INFO?.podcasts ? html`<a href="#/podcasts">${icon('mic', 16)}Подкасти</a>` : ''}
       </nav>
       <div class="audio_list_big">${audio.items.length ? audio.items.map((a, idx) => player.audioRow(a, { pl, idx, library: true }))
         : html`<a class="media_add" href="#/audio">${icon('plus', 20)}Додати перший трек</a>`}</div>

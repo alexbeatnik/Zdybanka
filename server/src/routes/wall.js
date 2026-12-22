@@ -9,7 +9,7 @@ import { REACTIONS } from '../../../web/js/reactions.js';
 import { photoUpload, rel } from '../upload.js';
 import { now, str, int, fail, page } from '../util.js';
 import { config } from '../config.js';
-import { record, p2pIdOf, sharePin } from '../p2p/store.js';
+import { record, p2pIdOf, sharePin, keepAvatar } from '../p2p/store.js';
 import { sharePost } from '../p2p/share.js';
 import { noteChannel } from '../p2p/channels.js';
 import { refreshNews, telegramVideo, purgeRead, deleteReadOn } from '../telegram.js';
@@ -374,13 +374,13 @@ r.post('/wall', photoUpload('photo', 'photos', 9), async (req, res) => {
 r.delete('/posts/:id', async (req, res) => {
   const p = loadPost(req.params.id);
   const me = req.user;
-  const allowed = p.author_id === me.id || me.is_admin
+  const allowed = p.author_id === me.id || me.is_owner
     || (p.owner_type === 'user' && p.owner_id === me.id);
   if (!allowed) fail(403, tr('Немає прав видалити цей запис'));
-  tx(() => {
+  await keepAvatar(p.author_id, () => tx(() => {
     deletePost(p);
     if (p.gid) q.run('INSERT OR IGNORE INTO p2p_gone(gid) VALUES (?)', p.gid);
-  });
+  }));
   if (p.gid) await record(me.id, 'post_del', { gid: p.gid });
   res.json({ ok: true });
 });
@@ -442,8 +442,8 @@ r.post('/comments', async (req, res) => {
     }
   }
   // Відповідь: якщо коментар починається з «Ім'я,» — сповіщаємо того, кому відповідають
-  const replyTo = int(b.reply_to_user);
-  if (replyTo && !notified.has(replyTo)) notify(replyTo, req.user.id, 'reply', type, id, text);
+  const replyTo = q.val('SELECT id FROM users WHERE id = ? AND is_bot = 0', int(b.reply_to_user));
+  if (replyTo && !notified.has(replyTo) && canSeeTarget(replyTo, type, id)) notify(replyTo, req.user.id, 'reply', type, id, text);
   const tgid = gidOfTarget(type, id);
   if (tgid) {
     const reply = replyTo ? await p2pIdOf(replyTo) : null;
@@ -459,7 +459,7 @@ r.delete('/comments/:id', async (req, res) => {
   const c = q.get('SELECT * FROM comments WHERE id = ?', int(req.params.id));
   if (!c) fail(404, tr('Коментар не знайдено'));
   const m = commentModerators(c.target_type, c.target_id);
-  const allowed = c.author_id === req.user.id || req.user.is_admin || (m && m.mods.includes(req.user.id));
+  const allowed = c.author_id === req.user.id || req.user.is_owner || (m && m.mods.includes(req.user.id));
   if (!allowed) fail(403, tr('Немає прав'));
   q.run('DELETE FROM comments WHERE id = ?', c.id);
   if (c.gid) {

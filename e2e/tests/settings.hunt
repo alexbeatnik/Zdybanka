@@ -19,7 +19,12 @@ STEP 2: Вибір зберігся на сервері
     VERIFY that 'Темна' radio is checked
     VERIFY that 'Фіалковий' radio is checked
 
-STEP 3: Розрізняти сеанси та приєднані пристрої
+STEP 3: Обрати й прослухати звук повідомлень
+    SELECT 'Дзвіночок' from the 'Мелодія повідомлень' dropdown
+    CLICK the 'Прослухати' button
+    VERIFY that 'Не вдалося відтворити звук.' is NOT present
+
+STEP 4: Розрізняти сеанси та приєднані пристрої
     CLICK the 'Пристрої' button
     VERIFY that 'Активні сеанси' is present
     VERIFY that 'цей сеанс' is present

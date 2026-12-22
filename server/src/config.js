@@ -37,6 +37,10 @@ export const config = {
   tgIntervalMin: Math.max(10, num(env.TG_INTERVAL_MIN, 60)), // як часто перевіряти канали, хв
   tgKeepDays: Math.max(1, num(env.TG_KEEP_DAYS, 7)), // скільки днів зберігати пости (крім поширених)
   tgBase: (env.TG_BASE || 'https://t.me').replace(/\/+$/, ''), // звідки брати сторінки каналів (у тестах — свій сервер)
+  // Подкасти (PODCASTS=0 — вимкнути): де шукати (у тестах — свій сервер); PODCAST_LAN=1 — дозволити стрічки з домашньої мережі
+  podcasts: env.PODCASTS !== '0',
+  podcastSearch: (env.PODCAST_SEARCH || 'https://itunes.apple.com').replace(/\/+$/, ''),
+  podcastLan: env.PODCAST_LAN === '1',
   hostNetwork: env.HOST_NETWORK || '', // файл, де застосунок на телефоні пише, Wi‑Fi зараз чи мобільний інтернет (telegram.js)
   // P2P: обмін з вузлами друзів у спільній мережі (P2P=0 — вимкнути); пошук сусідів через mDNS
   // (P2P_DISCOVERY=0 — лише за адресою); назва цього пристрою для друзів
@@ -53,7 +57,8 @@ export const config = {
   // тоді власник може очистити профіль на цьому пристрої (src/reset.js)
   hostRestart: env.HOST_RESTART === '1',
   deviceName: (env.DEVICE_NAME || os.hostname().replace(/\.local$/, '')).slice(0, 60),
-  // Реєстрація: open | closed (адміністратор може змінити в панелі)
+  // Один пристрій — одна людина: обліковий запис створюється, лише поки їх немає. open — з будь-якого пристрою в мережі,
+  // closed — лише на самому пристрої
   registration: env.REGISTRATION || 'open',
   version,
 };

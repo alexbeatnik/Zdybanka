@@ -10,6 +10,7 @@ import * as player from './player.js';
 import { leaveListening } from './listening.js';
 import { showAuth, showServerSetup } from './pages/auth.js';
 import { notifText, notifHref } from './pages/notifications.js';
+import { enableMessageAudio, playMessageSound } from './message-sound.js';
 import { msgSnippet } from './pages/messages.js';
 import { registerRoutes } from './pages/index.js';
 import { desktop, useLocalServer } from './desktop.js';
@@ -37,6 +38,7 @@ const MEDIA_NAV = [
   // з іншого розділу — туди, де були на «Диску» (lastplace.js)
   { key: 'videos', text: tr('Відео'), icon: 'video', href: () => (menuKey(current.path || '') === 'videos' ? '#/videos' : sectionHref('video')) },
   { key: 'audio', text: tr('Музика'), icon: 'music', href: () => (menuKey(current.path || '') === 'audio' ? '#/audio' : sectionHref('audio')) },
+  { key: 'podcasts', text: tr('Подкасти'), icon: 'mic', href: () => '#/podcasts', when: () => window.SERVER_INFO?.podcasts },
   { key: 'offline', text: tr('Збережене'), icon: 'download', href: () => '#/offline', when: () => !!desktop },
 ];
 
@@ -45,8 +47,8 @@ function menuKey(path) {
   if (path === `/u/${m.id}` || path === '/edit') return 'profile';
   const map = [
     [/^\/(feed|post\/)/, 'feed'], [/^\/friends/, 'friends'], [/^\/(albums|album|photo)\//, 'photos'], [/^\/(video|watch|disk\/video)/, 'videos'],
-    [/^\/audio/, 'audio'], [/^\/chat/, 'messages'], [/^\/news/, 'news'], [/^\/notifications/, 'notifications'],
-    [/^\/family/, 'family'], [/^\/media/, 'media'], [/^\/bookmarks/, 'bookmarks'], [/^\/(settings|admin)/, 'settings'], [/^\/offline/, 'offline'], [/^\/nearby/, 'nearby'],
+    [/^\/audio/, 'audio'], [/^\/podcast/, 'podcasts'], [/^\/chat/, 'messages'], [/^\/news/, 'news'], [/^\/notifications/, 'notifications'],
+    [/^\/family/, 'family'], [/^\/media/, 'media'], [/^\/bookmarks/, 'bookmarks'], [/^\/settings/, 'settings'], [/^\/offline/, 'offline'], [/^\/nearby/, 'nearby'],
   ];
   for (const [re, key] of map) if (re.test(path)) return key;
   return '';
@@ -133,7 +135,7 @@ const navObserver = 'ResizeObserver' in window ? new ResizeObserver(revealMenuIt
 function updateMenu() {
   const key = menuKey(current.path);
   for (const a of $$('[data-menu]')) {
-    const active = a.dataset.menu === key || (a.closest('#tab_bar') && a.dataset.menu === 'media' && ['audio', 'videos', 'photos', 'offline'].includes(key));
+    const active = a.dataset.menu === key || (a.closest('#tab_bar') && a.dataset.menu === 'media' && ['audio', 'videos', 'photos', 'podcasts', 'offline'].includes(key));
     a.classList.toggle('active', active);
     if (active) a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
@@ -195,28 +197,6 @@ function paintBars() {
 }
 if (window.ZdybankaBars) new MutationObserver(paintBars).observe(document.getElementById('app'), { childList: true });
 
-/* ---------- Звук нового повідомлення ---------- */
-let audioCtx = null;
-function beep() {
-  if (localStorage.getItem('zd_sound') === 'off') return;
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const t = audioCtx.currentTime;
-    for (const [i, f] of [[0, 784], [0.1, 1047]]) {
-      const o = audioCtx.createOscillator();
-      const gN = audioCtx.createGain();
-      o.frequency.value = f;
-      o.type = 'sine';
-      gN.gain.setValueAtTime(0.0001, t + i);
-      gN.gain.exponentialRampToValueAtTime(0.13, t + i + 0.02);
-      gN.gain.exponentialRampToValueAtTime(0.0001, t + i + 0.22);
-      o.connect(gN).connect(audioCtx.destination);
-      o.start(t + i);
-      o.stop(t + i + 0.26);
-    }
-  } catch {}
-}
-
 function compactMenu(compact) {
   document.body.classList.toggle('compact_menu', compact);
   $('.nav_compact').setAttribute('aria-pressed', String(compact));
@@ -251,7 +231,7 @@ function bindAppEvents() {
   on('counters', (c) => setCounters(c));
   on('hello', (d) => setCounters(d.counters));
   on('counters_changed', updateCounters);
-  // змінилося, які розділи є на сервері (наприклад, адмін додав перший канал Telegram — з’являються «Новини»)
+  // змінилося, які розділи є на сервері (наприклад, додано перший канал Telegram — з’являються «Новини»)
   on('server_info_stale', () => get('/server-info').then((info) => {
     const was = window.SERVER_INFO || {};
     window.SERVER_INFO = info;
@@ -278,11 +258,15 @@ function bindAppEvents() {
     if (nm) nm.textContent = u.name;
   });
 
+  document.addEventListener('click', enableMessageAudio, true);
+  document.addEventListener('keydown', enableMessageAudio, true);
+  const viewingChat = (path) => document.visibilityState === 'visible' && current.path.replace(/\/$/, '') === path;
+  on('group_changed', ({ id, incoming }) => {
+    if (incoming && !viewingChat(`/chat/group/${id}`)) playMessageSound();
+  });
   on('message_new', ({ message, from }) => {
-    if (message.out) return;
-    const inChat = current.path === `/chat/${message.peer_id}` && document.visibilityState === 'visible';
-    if (inChat) return;
-    beep();
+    if (message.out || message.is_read || viewingChat(`/chat/${message.peer_id}`)) return;
+    playMessageSound();
     notifier({
       title: from.name,
       text: msgSnippet(message).slice(0, 140),
@@ -297,7 +281,7 @@ function bindAppEvents() {
   });
   on('link_request', (l) => {
     // свій новий пристрій просить стати вашим — вікно з кодом поверх застосунку, де б людина не була
-    beep();
+    playMessageSound();
     askLink(l);
   });
   on('friend_request', ({ from, code }) => {
@@ -346,7 +330,7 @@ export function leaveApp() {
 /* ---------- Глобальні дії ---------- */
 
 async function logout() {
-  await player.savePosition();
+  await player.saveAll();
   await leaveListening().catch(() => {});
   try {
     await post('/auth/logout');

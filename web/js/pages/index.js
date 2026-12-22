@@ -7,6 +7,7 @@ import { albumsPage, albumPage, photoPage } from './photos.js';
 import { guestPage } from '../watch-party.js';
 import { videosPage, videoPage } from './videos.js';
 import { audioPage } from './audio.js';
+import { podcastsPage, podcastPage } from './podcasts.js';
 import { diskVideoPage } from './library.js';
 import { groupPage } from './groups.js';
 import { dialogsPage, chatPage } from './messages.js';
@@ -16,7 +17,7 @@ import { bookmarksPage } from './bookmarks.js';
 import { notificationsPage } from './notifications.js';
 import { searchPage } from './search.js';
 import { settingsPage } from './settings.js';
-import { adminPage } from './admin.js';
+import { devicePage } from './device.js';
 import { newsPage } from './news.js';
 import { offlinePage, offlineVideoPage } from './offline.js';
 import { nearbyPage } from './nearby.js';
@@ -38,6 +39,8 @@ export function registerRoutes(route, go) {
   route('/watch', guestPage);
   route('/video/:id', videoPage);
   route('/audio', audioPage);
+  route('/podcasts', podcastsPage);
+  route('/podcast/:id', podcastPage);
   route('/disk/video', diskVideoPage);
   route('/chat', dialogsPage);
   route('/chat/:id', chatPage);
@@ -45,9 +48,7 @@ export function registerRoutes(route, go) {
   route('/post/:id', postPage);
   route('/notifications', notificationsPage);
   route('/search', searchPage);
-  // одна сторінка: спільне для всіх — вкладка, яку бачить адміністратор (стара адреса #/admin працює далі)
-  route('/settings', (ctx) => (ctx.query.tab === 'admin' ? adminPage : settingsPage)(ctx));
-  route('/admin', adminPage);
+  route('/settings', (ctx) => (ctx.query.tab === 'device' ? devicePage : settingsPage)(ctx));
   route('/news', newsPage);
   route('/offline', offlinePage);
   route('/offline/video', offlineVideoPage);

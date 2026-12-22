@@ -25,11 +25,10 @@ function loadUser(id) {
 r.get('/users', (req, res) => {
   const { offset, limit } = page(req, 30);
   const text = str(req.query.q, 100).toLowerCase();
-  const like = `%${text}%`;
   // місто друга іншої людини пристрою — з його анкети, її бачать лише його друзі
-  const where = `is_bot = 0 AND (ulower(first_name || ' ' || last_name) LIKE ? OR ulower(last_name || ' ' || first_name) LIKE ? OR ulower(login) LIKE ?
-    OR (ulower(city) LIKE ? AND ${seenSql('id')}))`;
-  const args = [like, like, like, like, req.user.id];
+  const where = `is_bot = 0 AND (instr(ulower(first_name || ' ' || last_name), ?) > 0 OR instr(ulower(last_name || ' ' || first_name), ?) > 0
+    OR instr(ulower(login), ?) > 0 OR (instr(ulower(city), ?) > 0 AND ${seenSql('id')}))`;
+  const args = [text, text, text, text, req.user.id];
   const total = q.val(`SELECT COUNT(*) FROM users WHERE ${where}`, ...args);
   const rows = q.all(`SELECT * FROM users WHERE ${where} ORDER BY last_seen DESC, id LIMIT ? OFFSET ?`, ...args, limit, offset);
   res.json({
@@ -62,7 +61,7 @@ function hiddenUser(u, me, mutual) {
   const info = {};
   for (const f of PROFILE_FIELDS) info[f] = f === 'first_name' || f === 'last_name' || f === 'sex' ? u[f] : '';
   return {
-    ...brief(u), ...info, status: '', is_admin: false, created_at: u.created_at, last_seen: u.last_seen, online: isOnline(u),
+    ...brief(u), ...info, status: '', created_at: u.created_at, last_seen: u.last_seen, online: isOnline(u),
     friend_status: friendStatus(me.id, u.id), hidden: true,
     counters: { friends: 0, online_friends: 0, mutual: mutual.length, photos: 0, albums: 0, videos: 0, audios: 0, posts: 0 },
     friends: [], friends_online: [], mutual_friends: mutual.slice(0, 6), cover: null, photos: [], albums: [], videos: [], audios: [],
@@ -104,7 +103,6 @@ r.get('/users/:id', (req, res) => {
     ...brief(u),
     ...info,
     status: u.status,
-    is_admin: !!u.is_admin,
     created_at: u.created_at,
     last_seen: u.last_seen,
     online: isOnline(u),

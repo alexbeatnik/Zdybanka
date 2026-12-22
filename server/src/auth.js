@@ -74,25 +74,30 @@ export function requireAuth(req, res, next) {
   next();
 }
 
-export function requireAdmin(req, res, next) {
+/** Те, що стосується всього пристрою (папки з диска, канали новин, місце), змінює лише його власник. */
+export function requireOwner(req, res, next) {
   if (!req.user) return res.status(401).json({ error: tr('Потрібно увійти') });
-  if (!req.user.is_admin) return res.status(403).json({ error: tr('Лише для адміністратора') });
+  if (!req.user.is_owner) return res.status(403).json({ error: tr('Лише для власника пристрою') });
   next();
 }
 
 // Простий захист від підбору пароля: 10 невдалих спроб за 10 хвилин з однієї адреси.
 const attempts = new Map();
+const THROTTLE_MS = 10 * 60 * 1000;
 export function loginThrottle(ip) {
   const t = Date.now();
   const a = attempts.get(ip);
-  if (a && t - a.first > 10 * 60 * 1000) attempts.delete(ip);
+  if (a && t - a.first > THROTTLE_MS) attempts.delete(ip);
   const cur = attempts.get(ip);
   return {
     blocked: !!cur && cur.count >= 10,
     fail() {
       const c = attempts.get(ip);
       if (c) c.count++;
-      else attempts.set(ip, { first: t, count: 1 });
+      else {
+        for (const [who, old] of attempts) if (t - old.first > THROTTLE_MS) attempts.delete(who); // давні більше не рахуються
+        attempts.set(ip, { first: t, count: 1 });
+      }
     },
     ok() {
       attempts.delete(ip);

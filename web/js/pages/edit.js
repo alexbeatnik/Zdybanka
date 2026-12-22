@@ -26,7 +26,7 @@ export async function editPage(ctx) {
         <option value="0" ${u.sex === 0 ? 'selected' : ''}>не вказано</option>
         <option value="1" ${u.sex === 1 ? 'selected' : ''}>жіноча</option>
         <option value="2" ${u.sex === 2 ? 'selected' : ''}>чоловіча</option></select>`)}
-      ${field(tr('День народження'), text('birthday', u.birthday, 'type="date"'))}
+      ${field(tr('День народження (необов’язково)'), text('birthday', u.birthday, 'type="date"'))}
       ${field(tr('Рідне місто'), text('hometown', u.hometown, 'maxlength="100"'))}`;
   } else if (tab === 'contacts') {
     body = html`

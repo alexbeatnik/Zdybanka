@@ -107,7 +107,7 @@ export function mountTrackList(ctx, key, { own, editable = false, count, userId,
       const i = matches ? matches[shown] : shown;
       const a = source.items[i];
       if (!rows.has(i)) rows.set(i, toNode(audioRow(a, {
-        pl: playlist, idx: i, own, library: true, editable: editable && (a.owner_id === me().id || me().is_admin) && !a.remote,
+        pl: playlist, idx: i, own, library: true, editable: editable && (a.owner_id === me().id || me().is_owner) && !a.remote,
       })));
       fragment.append(rows.get(i));
     }

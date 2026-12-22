@@ -11,6 +11,7 @@ import { devicesBlock } from './nearby.js';
 import { spaceSettings } from '../components/space.js';
 import { aboutBlock } from '../components/about.js';
 import { bindUpdateSettings } from '../components/updates.js';
+import { tones, selectedTone, soundEnabled, enableMessageAudio, playMessageSound } from '../message-sound.js';
 import { LANGS, lang, setLang, tr } from '../i18n.js';
 
 const ACCENT_NAMES = { teal: tr('Бірюзовий'), violet: tr('Фіалковий'), coral: tr('Кораловий'), blue: tr('Синій'), rose: tr('Рожевий') };
@@ -20,7 +21,8 @@ const themes = [['light', tr('Світла')], ['dark', tr('Темна')], ['aut
 function appearance(u) {
   const theme = u.theme || 'auto';
   const accent = u.accent || 'teal';
-  const sound = localStorage.getItem('zd_sound') !== 'off';
+  const sound = soundEnabled();
+  const tone = selectedTone();
   return html`<section class="settings_block appearance" id="pref-look">
     <div class="sub_head">${icon('sun', 20)}Оформлення<small class="prefs_saved" role="status"></small></div>
     <div class="theme_pick" role="radiogroup" aria-label="Тема">
@@ -41,6 +43,12 @@ function appearance(u) {
     <label class="sound_setting">${icon('bell', 19)}<span>Звук повідомлень<small>На цьому пристрої</small></span>
       <input type="checkbox" class="sound_toggle" role="switch" ${sound ? 'checked' : ''}>
     </label>
+    <div class="sound_controls">
+      <select class="sound_pick" aria-label="Мелодія повідомлень" ${sound ? '' : 'disabled'}>
+        ${tones.map(({ id, name }) => html`<option value="${id}" ${id === tone.id ? 'selected' : ''}>${name}</option>`)}
+      </select>
+      <button type="button" class="btn btn_gray sound_preview" ${sound ? '' : 'disabled'}>${icon('play', 16)}Прослухати</button>
+    </div>
   </section>`;
 }
 
@@ -88,7 +96,18 @@ function bindAppearance(root, u) {
   }
   for (const radio of $$('input[type=radio]', root)) radio.onchange = change;
   $('.lang_pick', root).onchange = (e) => setLang(e.target.value);
-  $('.sound_toggle', root).onchange = (e) => localStorage.setItem('zd_sound', e.target.checked ? 'on' : 'off');
+  const pick = $('.sound_pick', root);
+  const preview = $('.sound_preview', root);
+  $('.sound_toggle', root).onchange = (e) => {
+    const enabled = e.target.checked;
+    localStorage.setItem('zd_sound', enabled ? 'on' : 'off');
+    pick.disabled = preview.disabled = !enabled;
+    if (enabled) enableMessageAudio();
+  };
+  pick.onchange = () => localStorage.setItem('zd_message_tone', pick.value);
+  preview.onclick = async () => {
+    if (!await playMessageSound({ preview: true })) toast(tr('Не вдалося відтворити звук.'));
+  };
 }
 
 function sessionList(items) {
@@ -133,8 +152,7 @@ function account(u) {
 }
 
 /**
- * Шапка налаштувань. Особисте й те, що спільне для всіх на цьому сервері, — дві вкладки однієї сторінки:
- * другу (admin.js) бачить лише адміністратор. jumps — [id блока, назва, значок]: кнопки під шапкою.
+ * Шапка налаштувань. Своє й те, що стосується пристрою (device.js), — дві вкладки однієї сторінки. jumps — [id блока, назва, значок]: кнопки під шапкою.
  */
 export function prefsHeader(tab, jumps) {
   const u = me();
@@ -145,9 +163,9 @@ export function prefsHeader(tab, jumps) {
         <a href="#/u/${u.id}"><img src="${avatarUrl(u)}" alt="">${u.name}</a>
         <a class="btn btn_small btn_gray" href="#/edit">${icon('edit', 16)}Редагувати профіль</a>
       </div>
-      ${u.is_admin ? tabs([
+      ${u.is_owner ? tabs([
         { key: 'own', text: tr('Мої налаштування'), href: '#/settings' },
-        { key: 'admin', text: tr('Адміністрування'), href: '#/settings?tab=admin' },
+        { key: 'device', text: tr('Цей пристрій'), href: '#/settings?tab=device' },
       ], tab) : ''}
     </header>
     <nav class="prefs_nav" aria-label="Розділи налаштувань">
@@ -208,7 +226,7 @@ export async function settingsPage(ctx) {
         <button class="btn btn_outline" data-act="logout">${icon('logout', 18)}Вийти з облікового запису</button>
         ${window.SERVER_INFO?.can_reset && u.is_owner ? html`<details class="prefs_reset">
           <summary>Очистити профіль</summary>
-          <p>Буде видалено всі облікові записи, дописи, медіа й повідомлення на цьому пристрої. Дані на інших пристроях залишаться.</p>
+          <p>Буде видалено ваш профіль, дописи, медіа й повідомлення на цьому пристрої. Дані на інших пристроях залишаться.</p>
           <button class="btn btn_outline btn_danger" data-act="device-reset">${icon('trash', 18)}Очистити профіль</button>
         </details>` : ''}
       </div>
@@ -332,7 +350,7 @@ action('device-reset', () => {
       { text: tr('Очистити все'), primary: true, onClick: async ({ body }) => {
         const password = $('input', body).value;
         if (!password) throw new Error(tr('Введіть пароль'));
-        await post('/admin/reset', { password });
+        await post('/device/reset', { password });
         await afterReset();
       } },
       { text: tr('Скасувати') },

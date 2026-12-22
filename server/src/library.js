@@ -80,7 +80,7 @@ export function checkDir(dir) {
   }
 }
 
-/** Підказки для адміністратора: відео й музика в домашній теці та підключені диски. */
+/** Підказки для форми «Додати папку»: відео й музика в домашній теці та підключені диски. */
 export function suggestDirs() {
   // на телефоні папку обирають у системному вікні («Папка з музикою на телефоні»), а /mnt — системні теки Android
   if (process.platform === 'android') return [];
@@ -734,7 +734,7 @@ export async function playableAudio(folder, rel, converted) {
 /** Файл для посилання /library/file/… (оригінал на диску; з NAS віддає openNasFile). */
 export const originalFile = async (folder, rel) => (await mediaFile(folder, rel)).full;
 
-/** Для тестів і адмінки: скільки займає кеш. */
+/** Для тестів і вкладки «Цей пристрій»: скільки займає кеш. */
 export function cacheSize() {
   try {
     return fs.readdirSync(CACHE_DIR).reduce((s, n) => s + fs.statSync(path.join(CACHE_DIR, n)).size, 0);

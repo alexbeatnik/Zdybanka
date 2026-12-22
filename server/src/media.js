@@ -381,29 +381,39 @@ export function videosToRecompress() {
 /** Запам’ятати, що все відео на сервері — не більше поточного VIDEO_RES. */
 export const recompressDone = () => setSetting('video_res', config.videoRes);
 
-async function pump() {
-  if (busy) return;
-  busy = true;
-  while (queue.length || later.length) {
-    const job = queue.shift() || later.shift();
-    const t0 = Date.now();
-    try {
-      const r = await compressNow(job.kind, job.id);
-      if (r && r.after < r.before) {
-        const mb = (n) => (n / 1048576).toFixed(1);
-        console.log(tr`  [медіа] ${job.kind} #${job.id}: ${mb(r.before)} → ${mb(r.after)} МБ за ${Math.round((Date.now() - t0) / 1000)} с`);
-      }
-    } catch (e) {
-      console.error(tr`  [медіа] не вдалося стиснути ${job.kind} #${job.id}: ${e.message}`);
-      // оригінал, який браузер не покаже, позначаємо окремо, щоб не вводити в оману
-      markFailed(job.kind, job.id);
+async function runJob(job) {
+  const failed = (e) => console.error(tr`  [медіа] не вдалося стиснути ${job.kind} #${job.id}: ${e.message}`);
+  const t0 = Date.now();
+  try {
+    const r = await compressNow(job.kind, job.id);
+    if (r && r.after < r.before) {
+      const mb = (n) => (n / 1048576).toFixed(1);
+      console.log(tr`  [медіа] ${job.kind} #${job.id}: ${mb(r.before)} → ${mb(r.after)} МБ за ${Math.round((Date.now() - t0) / 1000)} с`);
     }
+  } catch (e) {
+    failed(e);
+    // оригінал, який браузер не покаже, позначаємо окремо, щоб не вводити в оману
+    try {
+      markFailed(job.kind, job.id);
+    } catch (err) {
+      failed(err); // скажімо, диск переповнено: решта черги однаково має йти далі
+    }
+  }
+  try {
     notifyProcessed(job.kind, job.id);
     if (recompressing.delete(`${job.kind}:${job.id}`) && !recompressing.size) {
       recompressDone();
       console.log(tr`  [медіа] старі відео перестиснуто до ${config.videoRes}p`);
     }
+  } catch (e) {
+    failed(e);
   }
+}
+
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length || later.length) await runJob(queue.shift() || later.shift());
   busy = false;
 }
 
@@ -423,6 +433,24 @@ export const queueLength = () => queue.length + later.length + (busy ? 1 : 0);
 
 /** Початковий статус для нового файлу. */
 export const initialStatus = (kind) => (compressionEnabled(TARGETS[kind].kind) ? 'queued' : 'ready');
+
+/**
+ * Недороблені копії, що лишилися після раптової зупинки (телефон закриває застосунок без попередження): їхні назви
+ * випадкові, тож самі вони не перезапишуться. Старші за добу прибираємо; файли друзів, які ще докачуються, лишаємо —
+ * їх продовжуємо з місця обриву.
+ */
+export async function sweepParts(maxAge = 24 * 3600 * 1000) {
+  const wanted = new Set(q.all('SELECT file FROM p2p_need').map((n) => path.join(UPLOAD_DIR, `${n.file}.part`)));
+  for (const dir of [UPLOAD_DIR, path.join(config.dataDir, 'library-cache')]) {
+    const names = await fs.promises.readdir(dir, { recursive: true }).catch(() => []);
+    for (const name of names) {
+      const full = path.join(dir, name);
+      if (!/\.(part|tmp)$/.test(name) || wanted.has(full)) continue;
+      const st = await fs.promises.stat(full).catch(() => null);
+      if (st?.isFile() && Date.now() - st.mtimeMs > maxAge) await fs.promises.unlink(full).catch(() => {});
+    }
+  }
+}
 
 /** Запуск при старті сервера: дочищаємо чергу після перезапуску й видаляємо старі оригінали. */
 export function startMediaWorker() {
@@ -446,6 +474,7 @@ export function startMediaWorker() {
       }
     }
   }
+  sweepParts().catch(() => {});
   purgeOld();
   setInterval(purgeOld, 60 * 1000).unref();
 }

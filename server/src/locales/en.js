@@ -13,7 +13,7 @@ export default {
 
   // server/src/auth.js
   "Потрібно увійти": "You need to log in",
-  "Лише для адміністратора": "Administrators only",
+  "Лише для власника пристрою": "Device owner only",
 
   // server/src/diskmusic.js
   "P2P: музика не записалася в журнал:": "P2P: the music was not written to the log:",
@@ -228,10 +228,9 @@ export default {
   // server/src/reset.js
   "Профіль на цьому пристрої очищено: усе починається з нуля.": "The profile on this device has been cleared: everything starts from scratch.",
 
-  // server/src/routes/admin.js
+  // server/src/routes/device.js
   "Очистити профіль можна лише в застосунку на комп’ютері чи телефоні. Звичайний сервер зупиніть і видаліть теку з даними.": "You can clear the profile only in the app on a computer or phone. For a plain server, stop it and delete the data folder.",
   "Очистити профіль можна лише на самому пристрої, у його застосунку": "You can clear the profile only on the device itself, in its app",
-  "Очистити профіль може лише власник пристрою — хто зареєструвався на ньому першим": "Only the device owner — whoever registered on it first — can clear the profile",
   "Забагато спроб. Спробуйте за 10 хвилин": "Too many attempts. Try again in 10 minutes",
   "Пароль введено неправильно": "Wrong password",
   "Власник ({0}) очищає профіль на цьому пристрої.": "The owner ({0}) is clearing the profile on this device.",
@@ -240,10 +239,6 @@ export default {
   "Вкажіть ім'я": "Enter a first name",
   "Такий логін уже зайнятий": "This login is already taken",
   "Користувача не знайдено": "User not found",
-  "Не можна зняти права адміністратора із себе": "You cannot remove your own administrator rights",
-  "Не можна зняти права з власника пристрою": "You cannot remove the rights of the device owner",
-  "Не можна видалити самого себе": "You cannot delete yourself",
-  "Не можна видалити власника пристрою": "You cannot delete the device owner",
   "Вкажіть публічний канал: @назва або посилання t.me/назва": "Enter a public channel: @name or a t.me/name link",
   "Цей канал уже в списку": "This channel is already in the list",
   "Укажіть канал для очищення": "Specify the channel to clear",
@@ -265,8 +260,8 @@ export default {
   "Видалити файл може лише той, хто його завантажив": "Only the person who uploaded the file can delete it",
 
   // server/src/routes/auth.js
-  "Реєстрацію закрито адміністратором": "Registration is closed by the administrator",
-  "Реєстрацію закрито: перший акаунт створюється на самому пристрої": "Registration is closed: the first account is created on the device itself",
+  "На цьому пристрої вже є обліковий запис. Один пристрій — одна людина": "This device already has an account. One device — one person",
+  "Обліковий запис створюється на самому пристрої": "The account is created on the device itself",
   "Неправильний логін або пароль": "Wrong login or password",
 
   // server/src/routes/dialogs.js
@@ -369,7 +364,7 @@ export default {
   "Це людина цього ж вузла": "This is a person on this same node",
   "Знайомство не почато або минуло": "The acquaintance was not started or has expired",
   "Обмін з друзями поруч вимкнено на цьому сервері": "Exchange with friends nearby is turned off on this server",
-  "Чергою медіатеки керує адміністратор": "The administrator manages the media queue",
+  "Чергою медіатеки керує власник пристрою": "The device owner manages the media queue",
   "Вкажіть, чи призупинити завантаження": "Specify whether to pause downloads",
   "Місце на цьому пристрої змінює його власник": "Only the owner can change the space on this device",
   "Немає що змінити: limit_mb чи auto": "Nothing to change: limit_mb or auto",
@@ -517,6 +512,29 @@ export default {
   "Дані: {0}": "Data: {0}",
   "Відкрийте в браузері:": "Open in a browser:",
   "http://{0}:{1} ← для інших пристроїв у мережі": "http://{0}:{1} ← for other devices on the network",
-  "Користувачів ще немає — перший зареєстрований стане власником пристрою (адміністратором).": "There are no users yet — the first one to register becomes the device owner (administrator).",
+  "Користувачів ще немає — хто зареєструється, стане власником пристрою.": "There are no users yet — whoever registers becomes the device owner.",
   "Зупинка…": "Stopping…",
+
+  // server/src/podcasts.js, outside.js
+  "Ця адреса веде в домашню мережу — для подкастів потрібна адреса в інтернеті": "This address points to the home network — podcasts need an address on the internet",
+  "Потрібна адреса, що починається з https://": "The address must start with https://",
+  "Сайт {0} зараз не відповідає — спробуйте трохи згодом": "{0} is not responding right now — try again a bit later",
+  "Сайт {0} переспрямовує по колу": "{0} keeps redirecting in a loop",
+  "Відповідь сайту завелика": "The site’s response is too large",
+  "Каталог подкастів зараз не відповідає — спробуйте за хвилину": "The podcast directory is not responding right now — try again in a minute",
+  "Цей подкаст доступний лише в Apple Podcasts": "This podcast is only available in Apple Podcasts",
+  "Сайт подкасту відповів {0}": "The podcast’s site replied {0}",
+  "За цією адресою немає подкасту — потрібна адреса його RSS-стрічки": "There is no podcast at this address — use the address of its RSS feed",
+  "Подкаст не знайдено": "Podcast not found",
+  "Випуск не знайдено": "Episode not found",
+  "Некоректна позиція": "Invalid position",
+  "Сайт подкасту віддав не звук": "The podcast’s site did not return audio",
+  "Випуск завеликий": "The episode is too large",
+  "На диску замало місця": "Not enough disk space",
+  "Сайт подкасту віддав порожній файл": "The podcast’s site returned an empty file",
+  "[подкасти] випуск {0}: {1}": "[podcasts] episode {0}: {1}",
+  "Завантаження обірвалося — спробуйте ще раз": "The download was interrupted — try again",
+  "Сайт подкасту не віддав звук ({0})": "The podcast’s site did not return the audio ({0})",
+  "Подкасти вимкнено на цьому сервері": "Podcasts are turned off on this server",
+  "Сайт подкасту зараз не відповідає": "The podcast’s site is not responding right now",
 };

@@ -3,22 +3,6 @@ import { upload } from './api.js';
 import { html, modal, $, fsize } from './ui.js';
 import { tr } from './i18n.js';
 
-export function pickFiles({ accept = '', multiple = false } = {}) {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.multiple = multiple;
-    input.style.display = 'none';
-    input.onchange = () => {
-      resolve([...input.files]);
-      input.remove();
-    };
-    document.body.appendChild(input);
-    input.click();
-  });
-}
-
 const toBlob = (canvas, type, quality) => new Promise((r) => canvas.toBlob(r, type, quality));
 const EXT = { 'image/webp': '.webp', 'image/jpeg': '.jpg', 'image/png': '.png' };
 // формати, які можна розкодувати й перестиснути (HEIC з iPhone — там, де браузер його читає)

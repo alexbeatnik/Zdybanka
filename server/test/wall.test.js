@@ -5,13 +5,13 @@ import { startServer, form, file, gone } from './helpers.js';
 import { png } from './fixtures.js';
 
 let srv;
-let admin;
+let owner;
 let olena;
 let taras;
 let stranger;
 before(async () => {
   srv = await startServer();
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
   taras = await srv.register('taras', 'Тарас', 'Шевчук');
   stranger = await srv.register('ivan', 'Іван', 'Сірко');
@@ -133,8 +133,8 @@ test('видалення допису: автор і власник стіни �
   assert.equal((await stranger.del(`/posts/${p.id}`)).status, 403);
   assert.equal((await olena.del(`/posts/${p.id}`)).status, 200);
   assert.equal((await olena.get(`/posts/${p.id}`)).status, 404);
-  const own = (await post(stranger, { text: 'Видалить адмін' })).body;
-  assert.equal((await admin.del(`/posts/${own.id}`)).status, 200, 'адміністратор може все');
+  const own = (await post(stranger, { text: 'Видалить власник' })).body;
+  assert.equal((await owner.del(`/posts/${own.id}`)).status, 200, 'власник пристрою може все');
 });
 
 test('видалення допису з фото прибирає файл з диска', async () => {
@@ -186,13 +186,13 @@ test('галерея зберігає порядок, закладки прив�
   for (const p of photos) assert.equal((await olena.get('/photos/' + p.id)).status, 404);
 });
 
-test('пауза обміну медіа спільна, керує лише адміністратор', async () => {
+test('пауза обміну медіа спільна, керує лише власник', async () => {
   const uri = '/p2p/activity';
   assert.equal((await taras.patch(uri, { paused: true })).status, 403);
-  assert.equal((await admin.patch(uri, { paused: 'true' })).status, 400);
-  assert.equal((await admin.patch(uri, { paused: true })).body.paused, true);
+  assert.equal((await owner.patch(uri, { paused: 'true' })).status, 400);
+  assert.equal((await owner.patch(uri, { paused: true })).body.paused, true);
   assert.equal((await olena.get(uri)).body.paused, true);
-  assert.equal((await admin.patch(uri, { paused: false })).body.paused, false);
+  assert.equal((await owner.patch(uri, { paused: false })).body.paused, false);
 });
 
 test('власник обирає обкладинку й закріплює один допис, видалення скидає обидва', async () => {

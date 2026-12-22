@@ -43,7 +43,7 @@ process.exit(spawnSync('ffmpeg', args, { stdio: 'inherit' }).status ?? 1);
 `;
 
 let srv;
-let admin;
+let owner;
 let dir;
 let log;
 let films;
@@ -56,10 +56,10 @@ before(async () => {
   fs.writeFileSync(log, '');
   Object.assign(process.env, { FAKE_LOG: log, FAKE_HW: 'ok' });
   srv = await startServer({ FFMPEG_PATH: fake });
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   fs.mkdirSync(path.join(dir, 'Кіно'));
   fs.writeFileSync(path.join(dir, 'Кіно', 'Старе.avi'), await video('s.avi', ['-vf', 'scale=1280:720', '-c:v', 'mpeg4', '-c:a', 'mp3']));
-  films = (await admin.post('/admin/library', { name: 'Кіно', path: path.join(dir, 'Кіно'), kind: 'video' })).body;
+  films = (await owner.post('/device/library', { name: 'Кіно', path: path.join(dir, 'Кіно'), kind: 'video' })).body;
 });
 after(async () => {
   if (!srv) return;
@@ -90,7 +90,7 @@ test('аргументи потоку: апаратний кодер з бітр
 
 test('AVI на льоту: апаратний кодер; зламався — той самий запит доробляє libx264, і далі лише він', { skip: noFfmpeg }, async () => {
   const client = { mse: true, hevc: false, vp9: true, av1: false };
-  const s = (await admin.post(`/library/${films.id}/play`, { path: 'Старе.avi', client })).body;
+  const s = (await owner.post(`/library/${films.id}/play`, { path: 'Старе.avi', client })).body;
   assert.equal(s.mode, 'stream');
   assert.equal(s.intact, false);
   assert.deepEqual(calls(), ['probe'], 'кодер перевірено пробним кодуванням');

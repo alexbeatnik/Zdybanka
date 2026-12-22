@@ -28,7 +28,7 @@ const NAMES = [
 const DEEP = 'Сезон #2 (100%) & більше';
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nas;
 let proxy;
@@ -42,7 +42,7 @@ const AT = 4.5 * GB;
 before(async () => {
   srv = await startServer();
   if (noSamba) return;
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
   clip = hasFfmpeg ? await video('c.mp4', ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac']) : crypto.randomBytes(300000);
   const files = {
@@ -84,7 +84,7 @@ after(async () => {
 const direct = (share = 'Video') => `smb://127.0.0.1:${nas.port}/${share}`;
 const via = (share = 'Video') => `smb://127.0.0.1:${proxy.port}/${share}`;
 async function addFolder(body) {
-  const r = await admin.post('/admin/library', { kind: 'video', user: USER, password: PASS, ...body });
+  const r = await owner.post('/device/library', { kind: 'video', user: USER, password: PASS, ...body });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body;
 }
@@ -199,7 +199,7 @@ test('файл на NAS став коротшим, поки його дивля�
   assert.ok((await bytes(fileUrl(slow, 'Фільм.mp4'))).buf.equals(big));
 });
 
-test('пароль на NAS змінили: зрозуміло, що не так; адмін вписує новий — папка працює, історія перегляду лишається', { skip: noSamba }, async () => {
+test('пароль на NAS змінили: зрозуміло, що не так; власник вписує новий — папка працює, історія перегляду лишається', { skip: noSamba }, async () => {
   const mine = slow;
   await olena.post(`/library/${mine.id}/progress`, { path: 'Фільм.mp4', position: 60, duration: 600 });
   nas.password('новий-пароль-2');
@@ -208,21 +208,21 @@ test('пароль на NAS змінили: зрозуміло, що не так
     const r = await olena.get(`/library/${mine.id}/browse`);
     assert.equal(r.status, 503);
     assert.match(r.body.error, /NAS не прийняв логін чи пароль/);
-    const item = (await admin.get('/admin/library')).body.items.find((f) => f.id === mine.id);
+    const item = (await owner.get('/device/library')).body.items.find((f) => f.id === mine.id);
     assert.match(item.error, /не прийняв логін чи пароль/);
-    assert.equal(item.login, true, 'адмінка запропонує вписати новий пароль');
+    assert.equal(item.login, true, 'вкладка запропонує вписати новий пароль');
     // новий пароль — у ту саму папку, без «прибрати й додати знову»
-    const wrong = await admin.patch(`/admin/library/${mine.id}`, { user: USER, password: 'знову не той' });
+    const wrong = await owner.patch(`/device/library/${mine.id}`, { user: USER, password: 'знову не той' });
     assert.equal(wrong.status, 400);
     assert.equal(wrong.body.login, true);
-    const ok = await admin.patch(`/admin/library/${mine.id}`, { user: USER, password: 'новий-пароль-2' });
+    const ok = await owner.patch(`/device/library/${mine.id}`, { user: USER, password: 'новий-пароль-2' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.error, '');
     assert.equal(ok.body.login, false);
     assert.equal((await olena.get(`/library/${mine.id}/browse`)).status, 200);
     assert.equal((await olena.get(`/library/${mine.id}/progress`, { path: 'Фільм.mp4' })).body.watch.position, 60);
-    assert.ok(!JSON.stringify((await admin.get('/admin/library')).body).includes('новий-пароль-2'), 'пароль не віддається');
-    assert.equal((await olena.patch(`/admin/library/${mine.id}`, { user: USER, password: 'x' })).status, 403);
+    assert.ok(!JSON.stringify((await owner.get('/device/library')).body).includes('новий-пароль-2'), 'пароль не віддається');
+    assert.equal((await olena.patch(`/device/library/${mine.id}`, { user: USER, password: 'x' })).status, 403);
   } finally {
     nas.password(PASS);
     proxy.cut();
@@ -239,15 +239,15 @@ test('NAS зник посеред оновлення списку музики: 
   await nas.stop();
   try {
     proxy.cut();
-    await admin.post('/admin/library/rescan');
+    await owner.post('/device/library/rescan');
     const after = await waitFor(async () => { const t = await tracks(); return !t.scan?.running && t; }, { timeout: 30000 });
     assert.deepEqual(after.items.map((t) => t.title).sort(), names, 'пісні лишилися');
-    const item = (await admin.get('/admin/library')).body.items.find((f) => f.id === music.id);
+    const item = (await owner.get('/device/library')).body.items.find((f) => f.id === music.id);
     assert.match(item.error, /не приймає|обірвав|не відповідає/);
   } finally {
     await nas.start();
   }
-  await admin.post('/admin/library/rescan');
+  await owner.post('/device/library/rescan');
   const back = await waitFor(async () => { const t = await tracks(); return !t.scan?.running && t; }, { timeout: 30000 });
   assert.deepEqual(back.items.map((t) => t.title).sort(), names);
   const song = await fetch(srv.base + back.items[0].url);
@@ -284,7 +284,7 @@ test('папка з фото на NAS: мініатюри (повернуті з
   const sub = (await olena.get(`/library/${photos.id}/browse`, { path: 'Літо' })).body;
   assert.deepEqual(sub.files.map((f) => f.name), ['Море.png']);
   assert.equal((await bytes(srv.base + sub.files[0].thumb)).status, 200);
-  assert.equal((await admin.del(`/admin/library/${photos.id}`)).status, 200);
+  assert.equal((await owner.del(`/device/library/${photos.id}`)).status, 200);
 });
 
 test('NAS лише з SMB 3.1.1, обов’язковими підписом і шифруванням: усе відкривається, відео те саме до байта', { skip: noSamba }, async () => {
@@ -293,13 +293,13 @@ test('NAS лише з SMB 3.1.1, обов’язковими підписом і
   // папку додали ще до того, як NAS став суворим: з’єднання нове, а з ним — підпис і шифрування
   const r = await olena.get(`/library/${films.id}/browse`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const check = await admin.post('/admin/library', { path: `${direct()}/${DEEP}`, kind: 'video', user: USER, password: PASS });
+  const check = await owner.post('/device/library', { path: `${direct()}/${DEEP}`, kind: 'video', user: USER, password: PASS });
   assert.equal(check.status, 201, JSON.stringify(check.body));
   const url = fileUrl(films, 'Фільм.mp4');
   assert.ok((await bytes(url)).buf.equals(big));
   assert.ok((await bytes(url, 'bytes=1000000-1999999')).buf.equals(big.subarray(1000000, 2000000)));
   // гостя такий NAS не пускає (гість не має ключа для шифрування) — і це сказано людською мовою
-  const guest = await admin.post('/admin/library', { path: direct('Music'), kind: 'audio' });
+  const guest = await owner.post('/device/library', { path: direct('Music'), kind: 'audio' });
   assert.equal(guest.status, 400);
   assert.match(guest.body.error, /гост/i, guest.body.error);
 });
@@ -307,7 +307,7 @@ test('NAS лише з SMB 3.1.1, обов’язковими підписом і
 test('старий NAS лише з SMB 1: сказано, що ввімкнути', { skip: noSamba }, async () => {
   await nas.stop();
   await nas.start('  server min protocol = NT1\n  server max protocol = NT1');
-  const r = await admin.post('/admin/library', { path: direct(), kind: 'video', user: USER, password: PASS });
+  const r = await owner.post('/device/library', { path: direct(), kind: 'video', user: USER, password: PASS });
   assert.equal(r.status, 400);
   assert.match(r.body.error, /SMB 2 і 3/, r.body.error);
 });
@@ -315,7 +315,7 @@ test('старий NAS лише з SMB 1: сказано, що ввімкнут�
 test('NAS лише з SMB 2.0 (2006 року): сказано, що ввімкнути', { skip: noSamba }, async () => {
   await nas.stop();
   await nas.start('  server min protocol = SMB2_02\n  server max protocol = SMB2_02');
-  const r = await admin.post('/admin/library', { path: direct(), kind: 'video', user: USER, password: PASS });
+  const r = await owner.post('/device/library', { path: direct(), kind: 'video', user: USER, password: PASS });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, 'NAS говорить лише застарілою версією SMB (1 чи 2.0). Увімкніть у його налаштуваннях SMB 3 або SMB 2');
 });

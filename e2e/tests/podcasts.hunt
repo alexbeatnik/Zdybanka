@@ -1,0 +1,25 @@
+@title: podcasts
+@context: Олена відкриває підписку, дослуховує випуск і прибирає його зі збережених.
+@tags: regression, podcasts
+@import: * from '../lib/env.hunt'
+
+STEP 1: Відкрити подкаст із підписок
+    NAVIGATE to '{site}/#/podcasts'
+    USE Auth.SignIn
+    NAVIGATE to '{site}/#/podcasts'
+    CLICK the 'Голоси Карпат' link
+    VERIFY that 'Ви підписані' is present
+    VERIFY that 'Полонина влітку' is present
+    CLICK the 'Слухати: Полонина влітку' button
+    VERIFY that 'прослухано' is present
+
+STEP 2: Прибрати єдиний збережений випуск
+    NAVIGATE to '{site}/#/podcasts?tab=saved'
+    VERIFY that 'Полонина влітку' is present
+    VERIFY that 'прослухано' is present
+    CLICK the 'Збережено' button
+    CLICK the 'Видалити' button NEAR 'Скасувати'
+    VERIFY that 'Тут поки порожньо' is present
+    VERIFY that 'Дії з випуском' is NOT present
+
+DONE.

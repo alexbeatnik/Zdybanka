@@ -271,7 +271,7 @@ const MIGRATIONS = [
   );
   -- каналів спершу немає: людина додає їх сама в панелі адміністрування
   `,
-  // 7: медіатека з мережевого диска — папки з відео чи музикою, які адміністратор підключив у системі
+  // 7: медіатека з мережевого диска — папки з відео чи музикою, які власник пристрою підключив у системі
   `
   CREATE TABLE library_folders (
     id INTEGER PRIMARY KEY,
@@ -945,6 +945,77 @@ const MIGRATIONS = [
     DELETE FROM dialog_settings WHERE user_id = NEW.user_id AND group_id = NEW.chat_id;
   END;
   `,
+  // 38. Вподобання коментаря зникають разом з ним, хоч би як його видалили (сам, з дописом чи з автором): номери
+  // коментарів SQLite дає повторно, тож новий коментар успадкував би чужі вподобання.
+  `
+  DELETE FROM likes WHERE target_type = 'comment' AND target_id NOT IN (SELECT id FROM comments);
+  CREATE TRIGGER IF NOT EXISTS comment_likes_cleanup AFTER DELETE ON comments BEGIN
+    DELETE FROM likes WHERE target_type = 'comment' AND target_id = OLD.id;
+  END;
+  `,
+  // 39. Подкасти: стрічки, на які підписані люди, їхні випуски, збережене на цьому пристрої й хто де зупинився.
+  // AUTOINCREMENT: номер прибраного випуску не дістається іншому (він є в черзі плеєра).
+  `
+  CREATE TABLE IF NOT EXISTS podcasts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    about TEXT NOT NULL DEFAULT '',
+    site TEXT NOT NULL DEFAULT '',
+    image TEXT NOT NULL DEFAULT '',
+    cover TEXT,
+    etag TEXT NOT NULL DEFAULT '',
+    modified TEXT NOT NULL DEFAULT '',
+    checked_at INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS podcast_subs (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, podcast_id)
+  );
+  CREATE TABLE IF NOT EXISTS podcast_episodes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    guid TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    about TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT '',
+    duration REAL NOT NULL DEFAULT 0,
+    published_at INTEGER NOT NULL DEFAULT 0,
+    file TEXT,
+    size INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (podcast_id, guid)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_episodes_date ON podcast_episodes(podcast_id, published_at);
+  CREATE TABLE IF NOT EXISTS podcast_saves (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    episode_id INTEGER NOT NULL REFERENCES podcast_episodes(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, episode_id)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_saves_episode ON podcast_saves(episode_id);
+  CREATE TABLE IF NOT EXISTS podcast_progress (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    episode_id INTEGER NOT NULL REFERENCES podcast_episodes(id) ON DELETE CASCADE,
+    position REAL NOT NULL DEFAULT 0,
+    duration REAL NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, episode_id)
+  );
+  CREATE INDEX IF NOT EXISTS podcast_progress_episode ON podcast_progress(episode_id);
+  `,
+  // 40. Один пристрій — одна людина: замість адміністраторів є власник пристрою, рівно один. Ним лишається найстарший
+  // адміністратор. Якщо на сервері вже було кілька облікових записів, вони далі входять, але нового не створити.
+  `
+  ALTER TABLE users RENAME COLUMN is_admin TO is_owner;
+  UPDATE users SET is_owner = (id IS (SELECT id FROM users WHERE is_bot = 0 AND is_remote = 0 ORDER BY is_owner DESC, id LIMIT 1));
+  DELETE FROM settings WHERE key = 'registration';
+  `,
 ];
 
 function migrate() {
@@ -998,14 +1069,17 @@ let depth = 0;
 /** Транзакція (підтримує вкладені виклики). */
 export function tx(fn) {
   if (depth > 0) return fn();
-  depth++;
   db.exec('BEGIN');
+  depth++;
   try {
     const r = fn();
     db.exec('COMMIT');
     return r;
   } catch (e) {
-    db.exec('ROLLBACK');
+    // після деяких помилок (скажімо, диск заповнено) SQLite відкочує все сам, і ROLLBACK лише сховав би справжню причину
+    try {
+      db.exec('ROLLBACK');
+    } catch {}
     throw e;
   } finally {
     depth--;

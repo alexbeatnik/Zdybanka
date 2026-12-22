@@ -36,7 +36,7 @@ export function connectDirect(id, done) {
     box.buttons[0].click();
   };
 
-  get(`/admin/library/${id}/direct`).then((d) => {
+  get(`/device/library/${id}/direct`).then((d) => {
     const place = d.found.length === 1 ? tr` Знайшли його в мережі: ${d.found[0].name}.` : d.found.length ? tr(' У мережі кілька дисків — оберіть свій.')
       : tr(' У мережі його зараз не видно: увімкніть NAS або впишіть адресу самі. Якщо це USB-диск, просто під’єднайте його.');
     state.innerHTML = String(html`Здибанка сама відкриватиме диск <b>«${d.disk}»</b> і після сну чи перезавантаження — у системі (Finder) його під’єднувати не треба.${place}
@@ -55,7 +55,7 @@ export function connectDirect(id, done) {
     error.textContent = '';
     let r;
     try {
-      r = await post(`/admin/library/${id}/direct`, { address: f.address.value, user: f.user.value, password: f.password.value });
+      r = await post(`/device/library/${id}/direct`, { address: f.address.value, user: f.user.value, password: f.password.value });
     } catch (e) {
       error.textContent = e.message;
       if (e.data?.login) (f.user.value ? f.password : f.user).focus();

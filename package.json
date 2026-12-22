@@ -1,6 +1,6 @@
 {
   "name": "zdybanka",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Домашня соціальна мережа в класичному стилі: профілі, друзі, стіна, групи, фото, відео, аудіо, особисті повідомлення.",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
     "demo": "node --disable-warning=ExperimentalWarning server/seed.js",
     "backup": "node --disable-warning=ExperimentalWarning server/backup.js",
-    "admin": "node --disable-warning=ExperimentalWarning server/admin-cli.js",
+    "device": "node --disable-warning=ExperimentalWarning server/device-cli.js",
     "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=120000 \"server/test/*.test.js\"",
     "test:e2e": "node e2e/run.mjs",
     "test:desktop": "node e2e/desktop.mjs",

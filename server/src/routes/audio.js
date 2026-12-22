@@ -50,9 +50,9 @@ r.get('/audio', (req, res) => {
   if (hiddenProfile(req.user.id, u)) return res.json({ owner: brief(u), count: 0, matched: 0, items: [], hidden: true });
   const { offset, limit } = page(req, 500, 2000);
   const text = str(req.query.q, 100).toLowerCase();
-  const filter = text ? " AND ulower(a.artist || ' ' || a.title || ' ' || a.album) LIKE ?" : '';
+  const filter = text ? " AND instr(ulower(a.artist || ' ' || a.title || ' ' || a.album), ?) > 0" : '';
   const from = ` FROM audios a JOIN user_audios ua ON ua.audio_id = a.id WHERE ua.user_id = ?${filter}`;
-  const args = text ? [uid, `%${text}%`] : [uid];
+  const args = text ? [uid, text] : [uid];
   const rows = q.all(`SELECT a.*${from} ORDER BY ua.added_at DESC, a.id DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
   const count = q.val('SELECT COUNT(*) FROM user_audios WHERE user_id = ?', uid);
   const matched = text ? q.val('SELECT COUNT(*)' + from, ...args) : count;
@@ -66,8 +66,8 @@ r.get('/audio/search', (req, res) => {
   const where = [audioSeenSql('audios')]; // музика друзів інших людей пристрою — лише їхнім друзям
   const args = [req.user.id, req.user.id];
   if (text) {
-    where.push("ulower(artist || ' ' || title || ' ' || album) LIKE ?");
-    args.push(`%${text}%`);
+    where.push("instr(ulower(artist || ' ' || title || ' ' || album), ?) > 0");
+    args.push(text);
   }
   if (req.query.exclude_playlist) {
     const list = playlist(req.user.id, req.query.exclude_playlist);
@@ -127,7 +127,7 @@ r.delete('/audio/:id/add', async (req, res) => {
 
 function editableAudio(req) {
   const a = loadAudio(req.params.id);
-  if (a.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Редагувати може лише той, хто завантажив'));
+  if (a.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Редагувати може лише той, хто завантажив'));
   if (isRemoteUser(a.owner_id)) fail(403, tr('Це трек друга з іншого пристрою — змінити його може лише він'));
   return a;
 }
@@ -168,10 +168,10 @@ r.patch('/audio/:id', async (req, res) => {
   res.json(serAudio(fresh, !!q.get('SELECT 1 FROM user_audios WHERE user_id = ? AND audio_id = ?', req.user.id, a.id)));
 });
 
-/** Повністю видалити файл з сервера (той, хто завантажив, або адмін). */
+/** Повністю видалити файл з сервера (той, хто завантажив, або власник пристрою). */
 r.delete('/audio/:id', async (req, res) => {
   const a = loadAudio(req.params.id);
-  if (a.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Видалити файл може лише той, хто його завантажив'));
+  if (a.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Видалити файл може лише той, хто його завантажив'));
   tx(() => deleteAudio(a));
   await mediaDeleted('audio', a);
   res.json({ ok: true });

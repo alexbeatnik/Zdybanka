@@ -18,7 +18,7 @@ STEP 2: Очистити дописи, залишити список канал�
     VERIFY that 'Читанка' is present
 
 STEP 3: Додати розважальні канали
-    NAVIGATE to '{site}/#/admin'
+    NAVIGATE to '{site}/#/settings?tab=device'
     CLICK the 'Додати розважальні' button
     VERIFY that '@ukrmemnik' is present
     VERIFY that '@vertigoUA' is present

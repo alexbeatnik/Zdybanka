@@ -161,7 +161,7 @@ export class ServerHost {
         stdio: 'pipe',
         execArgv: ['--disable-warning=ExperimentalWarning'],
         // HOST_RESTART: сервер можна перезапустити кодом виходу RESTART (власник очищає профіль)
-        // REGISTRATION: це особистий пристрій — хтось інший у мережі не зареєструється тут сам (власник може дозволити в адмінці)
+        // REGISTRATION: це особистий пристрій — обліковий запис на ньому створює лише той, хто за ним сидить
         // PATH: з Homebrew, щоб сервер бачив ffmpeg і тоді, коли застосунок відкрито з Finder (tool-path.mjs)
         // UV_THREADPOOL_SIZE: папки на NAS, підключеному в системі, сервер читає паралельно (стандартних 4 потоків замало)
         env: { REGISTRATION: 'closed', UV_THREADPOOL_SIZE: '16', ZDYBANKA_LANG: lang, ...process.env, PATH: toolPath(), PORT: String(this.config.port), HOST: '0.0.0.0', DATA_DIR: this.dataDir, WEB_DIR: this.webDir, HOST_RESTART: '1' },

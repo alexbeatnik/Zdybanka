@@ -28,6 +28,7 @@ On Android:
 - **Chats.** Private and group messages, voice messages, files, stickers and reactions.
 - **Video.** Your own library with series and seasons, subtitles and audio tracks. **Continue watching** opens the episode you stopped at, at the same second, then the next one.
 - **Music.** Albums, artists, playlists, lyrics, an equaliser and a shared queue.
+- **Podcasts.** Find a show in the open Apple Podcasts directory or by its RSS address, subscribe, listen from where you stopped and save episodes. No accounts on other sites.
 - **Films, music and photos from a disk.** Add a folder from the computer, a USB drive or a NAS (`smb://…`). Files are played from where they are and are never changed.
 - **Watch and listen together.** Everyone's player stays in sync.
 - **Family.** A shared calendar with reminders, shopping lists and private albums.
@@ -80,7 +81,7 @@ npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The server also prints the addresses for other devices on the network. The first account you create becomes the owner of the device.
+Open `http://localhost:3000`. The server also prints the addresses for other devices on the network. One device has one account: whoever signs up first owns the device, and after that it offers only sign-in. Everyone else runs Zdybanka on their own device.
 
 To look around with sample people and posts, run this first. It creates the users olena, taras, maria and andriy with the password `demo1234`:
 
@@ -125,22 +126,23 @@ All environment variables are optional. These are the main ones, and the full li
 | `PORT` | `3000` | server port |
 | `HOST` | `0.0.0.0` | network interface; `127.0.0.1` means this computer only |
 | `DATA_DIR` | `./data` | where the database and uploads are stored |
-| `REGISTRATION` | `open` | `closed`: only an administrator can add people |
+| `REGISTRATION` | `open` | `closed`: the account can be created only on the device itself, not from another one on the network |
 | `WEB_LANG` | — | `en` or `uk`: the language of pages for people who have not chosen one |
 | `VIDEO_RES` | `360` | uploaded videos are compressed to this height |
 | `MEDIA_COMPRESS` | `1` | `0` turns off video and audio compression |
 | `LIBRARY_CACHE_GB` | `20` | space for converted copies of videos and music from a disk |
 | `TELEGRAM` | `1` | `0` turns off news from Telegram channels |
+| `PODCASTS` | `1` | `0` turns off podcasts |
 | `P2P` | `1` | `0` turns off exchange with friends nearby |
 | `P2P_DISCOVERY` | `1` | `0`: do not look for devices, connect only by address |
 | `P2P_SPACE_GB` | `10` | space for media from other devices; `0` means no limit |
 | `DEVICE_NAME` | computer name | how friends see this device |
 | `UPDATE_CHECK` | `1` | `0` turns off the check for a new version |
 
-People, disk folders and news channels are managed in **Settings → Administration**. There are console commands too:
+Disk folders and news channels are managed in **Settings → This device**. There are console commands too, for example to set a new password:
 
 ```bash
-npm run admin -- help
+npm run device -- help
 ```
 
 ## Backup

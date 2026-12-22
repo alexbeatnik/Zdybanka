@@ -1,10 +1,10 @@
-@title: news_admin
-@context: Адміністратор (Олена) додає Telegram-канал у панелі, оновлює новини, і вони з’являються на сторінці «Новини».
+@title: news_channels
+@context: Олена додає Telegram-канал у налаштуваннях, оновлює новини, і вони з’являються на сторінці «Новини».
 @tags: regression
 @import: * from '../lib/env.hunt'
 
 STEP 1: Додати канал
-    NAVIGATE to '{site}/#/admin'
+    NAVIGATE to '{site}/#/settings?tab=device'
     USE Auth.SignIn
     VERIFY that 'Новини з Telegram' is present
     FILL 'Telegram-канал' field with '@e2e_extra'

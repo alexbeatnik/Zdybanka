@@ -1,6 +1,7 @@
 import { media } from './api.js';
 import { icon } from './icons.js';
 import { forms as wordForms, lang, localize, tr } from './i18n.js';
+import { linkParts } from './links.js';
 
 /* ---------- Безпечні HTML-шаблони ---------- */
 
@@ -44,12 +45,10 @@ export function toNode(h) {
 
 /** Текст користувача: екранування, посилання, переноси рядків. */
 export function fmt(text) {
-  const e = esc(text);
-  const linked = e.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (url) => {
-    const label = url.length > 60 ? `${url.slice(0, 57)}…` : url;
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-  });
-  return raw(linked.replace(/\n/g, '<br>'));
+  const out = linkParts(text).map((p) => (p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.label)}</a>`
+    : esc(p.text)));
+  return raw(out.join('').replace(/\n/g, '<br>'));
 }
 
 /* ---------- Дати, числа, відмінки ---------- */
@@ -188,6 +187,7 @@ document.addEventListener('click', (e) => {
   const fn = actions[t.dataset.act];
   if (!fn) return;
   e.preventDefault();
+  if (t.classList.contains('busy')) return; // друге натискання, поки перше ще виконується (див. busy)
   Promise.resolve(fn(t, e)).catch(showError);
 });
 

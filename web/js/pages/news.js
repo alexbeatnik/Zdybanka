@@ -163,7 +163,7 @@ export async function newsPage(ctx) {
   let first = await get('/news', { ...params, limit: WALL_PAGE_SIZE });
   if (!ctx.alive()) return;
   const { channels, loading = 0, delete_read: autodel = false } = first;
-  const admin = !!me()?.is_admin;
+  const owner = !!me()?.is_owner;
   const current = channels.find((c) => c.id === channel) || null;
   if (channel && !current && !loading) return go(link(0).slice(1), { replace: true });
   const readLabel = current ? tr('Позначити канал прочитаним') : tr('Позначити все прочитаним');
@@ -194,9 +194,9 @@ export async function newsPage(ctx) {
               ${icon(onlyUnread ? 'x' : 'bell', 16)}Непрочитані <b>${unread}</b></a>
             <button type="button" class="news_reader">${icon('reader', 17)}Режим читання</button>
             <div id="news_options" class="news_options">
-              ${admin ? html`<label class="news_autodel" title="${AUTODEL_HINT}"><input type="checkbox" ${autodel ? 'checked' : ''}>${icon('trash', 16)}Видаляти прочитані</label>`
+              ${owner ? html`<label class="news_autodel" title="${AUTODEL_HINT}"><input type="checkbox" ${autodel ? 'checked' : ''}>${icon('trash', 16)}Видаляти прочитані</label>`
                 : autodel ? html`<span class="news_autodel" title="${AUTODEL_HINT}">${icon('trash', 16)}Прочитані видаляються</span>` : ''}
-              ${admin ? html`<button type="button" class="news_clear" data-act="news-clear" data-channel="${current?.id || 0}" data-name="${current ? shortName(current.name) : ''}">
+              ${owner ? html`<button type="button" class="news_clear" data-act="news-clear" data-channel="${current?.id || 0}" data-name="${current ? shortName(current.name) : ''}">
                 ${icon('trash', 16)}${current ? tr('Очистити дописи каналу') : tr('Очистити дописи Telegram')}</button>` : ''}
               <div class="reader_size" role="group" aria-label="Розмір тексту" hidden>
                 <button type="button" data-size="-1" aria-label="Зменшити текст">А−</button>
@@ -239,7 +239,7 @@ export async function newsPage(ctx) {
               ${current.subscribed
                 ? html`<a role="button" tabindex="0" class="btn btn_gray btn_small" data-act="news-unsub" data-id="${current.id}" title="Новини каналу є й у вашій стрічці — натисніть, щоб прибрати їх звідти">${icon('check', 16)}У стрічці</a>`
                 : html`<a role="button" tabindex="0" class="btn btn_small" data-act="news-sub" data-id="${current.id}" title="Показувати новини каналу й у вашій стрічці">${icon('plus', 16)}У стрічку</a>`}
-              ${me()?.is_admin ? html`<a role="button" tabindex="0" class="btn btn_gray btn_small news_remove" data-act="news-remove" data-name="${shortName(current.name)}" data-username="${current.username}"
+              ${owner ? html`<a role="button" tabindex="0" class="btn btn_gray btn_small news_remove" data-act="news-remove" data-name="${shortName(current.name)}" data-username="${current.username}"
                 title="Прибрати канал з «Новин»: його пости зникнуть">${icon('x', 16)}Відписатися</a>` : ''}
             </div>
           </div>` : ''}
@@ -305,7 +305,7 @@ export async function newsPage(ctx) {
     }) : channels.length ? emptyState('newspaper', tr('Свіжих новин поки немає'), {
       text: tr('Сервер перевіряє канали щогодини.'),
     }) : emptyState('newspaper', tr('Каналів ще немає'), {
-      text: tr('Адміністратор може додати канали в налаштуваннях, на вкладці «Адміністрування».'),
+      text: tr('Додайте канали в налаштуваннях, на вкладці «Цей пристрій».'),
     }),
   });
 }
@@ -319,7 +319,7 @@ async function toggleAutodel(box) {
   }
   box.disabled = true;
   try {
-    const r = await patch('/admin/telegram', { delete_read: on });
+    const r = await patch('/device/telegram', { delete_read: on });
     toast(!on ? tr('Прочитані новини більше не видаляються')
       : r.removed ? tr`Видалено ${pl(r.removed, 'прочитану новину', 'прочитані новини', 'прочитаних новин')}` : tr('Прочитані новини тепер видалятимуться'));
     reload();
@@ -337,7 +337,7 @@ action('news-clear', async (el) => {
     tr`Буде видалено дописи ${name ? tr`каналу «${name}»` : tr('з усіх Telegram-каналів')} для всіх профілів на цьому сервері. Канали, закладки й поширені дописи залишаться. Цю дію не можна скасувати.`,
     { title: name ? tr('Очистити дописи каналу?') : tr('Очистити дописи Telegram?'), ok: tr('Очистити') },
   )) return;
-  const { removed } = await busy(el, () => post('/admin/telegram/clear', { channel: Number(channel) }));
+  const { removed } = await busy(el, () => post('/device/telegram/clear', { channel: Number(channel) }));
   toast(tr('Видалено ') + pl(removed, 'допис', 'дописи', 'дописів'));
   reload();
 });
@@ -395,15 +395,15 @@ action('news-shuffle', () => {
   reload();
 });
 
-// «Відписатися» від каналу — прибрати його зовсім (тут і на інших своїх пристроях); лише адміністратор пристрою
+// «Відписатися» від каналу — прибрати його зовсім (тут і на інших своїх пристроях); лише власник пристрою
 action('news-remove', async (el) => {
   const { name, username } = el.dataset;
   const ok = await confirmBox(
-    tr`«${name}» зникне з «Новин» разом з його постами — тут і на інших ваших пристроях. Повернути канал можна в «Адмініструванні».`,
+    tr`«${name}» зникне з «Новин» разом з його постами — тут і на інших ваших пристроях. Повернути канал можна в налаштуваннях, на вкладці «Цей пристрій».`,
     { title: tr('Відписатися від каналу?'), ok: tr('Відписатися') },
   );
   if (!ok) return;
-  await busy(el, () => del(`/admin/telegram/${encodeURIComponent(username)}`));
+  await busy(el, () => del(`/device/telegram/${encodeURIComponent(username)}`));
   toast(tr`Ви відписалися від «${name}»`);
   go('/news', { replace: true });
 });

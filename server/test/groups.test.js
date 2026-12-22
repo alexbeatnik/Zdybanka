@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer } from './helpers.js';
+import { WebSocket } from 'ws';
+import { startServer, waitFor } from './helpers.js';
 
 let srv, owner, one, two, other;
 before(async () => {
@@ -59,6 +60,26 @@ test('запрошення лише друзям, список і текст д�
   assert.equal((await owner.post(path + '/leave')).status, 400);
   assert.equal((await one.post(path + '/leave')).status, 200);
   assert.equal((await one.get(path)).status, 404);
+});
+
+test('сигнал у групі отримують лише активні учасники, окрім автора', async (t) => {
+  const { id } = (await create([one, two])).body;
+  const path = '/chats/' + id;
+  const [author, recipient, invited] = await Promise.all([owner, one, two].map(async (u) => {
+    const ws = new WebSocket(`${srv.base.replace('http', 'ws')}/ws?token=${u.token}`);
+    t.after(() => ws.terminate());
+    const events = [];
+    ws.on('message', (raw) => events.push(JSON.parse(raw)));
+    await waitFor(() => events.some((e) => e.type === 'hello'));
+    return () => events.filter((e) => e.type === 'group_changed' && e.data.id === id).map((e) => e.data);
+  }));
+  await one.post(path + '/join');
+  await owner.post(path + '/messages', { text: 'Вітаю' });
+  await waitFor(() => [author, recipient, invited].every((events) => events().length >= 2));
+  assert.deepEqual(recipient(), [{ id }, { id, incoming: true }]);
+  assert.deepEqual(author(), [{ id }, { id }]);
+  assert.deepEqual(invited(), [{ id }, { id }]);
+  await owner.post(path + '/close');
 });
 
 test('пагінація, межа прочитаного й відмова від запрошення', async () => {

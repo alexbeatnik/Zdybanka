@@ -23,6 +23,11 @@ const TTL = 120000;
 const friend = (room, uid) => q.get(`SELECT u.is_remote, u.p2p_id FROM friends f JOIN users u ON u.id = f.friend_id
   WHERE f.user_id = ? AND f.friend_id = ? AND (u.is_remote = 0 OR ?) AND u.is_bot = 0`, room.host, uid, room.kind === 'watch' && config.p2p ? 1 : 0);
 const track = (id) => q.get("SELECT * FROM audios WHERE id = ? AND status = 'ready'", id);
+/** Готовий трек, який людина uid може слухати сама: чужого, схованого від неї, вона не поставить і в сеансі. */
+const trackFor = (uid, id) => {
+  const a = Number.isSafeInteger(id) && track(id);
+  return a && canSeeMedia(uid, 'audio', a) ? a : null;
+};
 const ordered = (room) => [...room.queue].sort((a, b) => b.votes.size - a.votes.size);
 const position = (room) => room.offset + (room.playing ? Math.max(0, Date.now() - room.since) * room.rate / 1000 : 0);
 
@@ -115,7 +120,7 @@ function advance(room) {
 }
 
 function add(room, uid, id) {
-  const a = Number.isSafeInteger(id) && track(id);
+  const a = trackFor(uid, id);
   if (!a) fail(400, tr('Виберіть готовий трек із музики на сервері'));
   if (room.current?.audio.id === id || room.queue.some((e) => e.audio.id === id)) fail(409, tr('Цей трек уже у сеансі'));
   if (room.queue.length >= 100) fail(409, tr('У черзі вже 100 треків'));
@@ -193,7 +198,7 @@ r.post('/', (req, res) => {
     room.video = { id: v.id, title: v.title, duration: v.duration };
     room.file = v.file;
   }
-  if (audio_id != null && (!Number.isSafeInteger(audio_id) || !track(audio_id))) fail(400, tr('Трек недоступний'));
+  if (audio_id != null && !trackFor(uid, audio_id)) fail(400, tr('Трек недоступний'));
   if (members != null) invite(room, members);
   if (audio_id != null) add(room, uid, audio_id);
   rooms.set(room.id, room);

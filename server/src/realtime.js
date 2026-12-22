@@ -7,7 +7,7 @@ import { counters } from './models.js';
 /** userId -> Set<WebSocket> */
 const clients = new Map();
 
-// Сеанс може завершити й окремий процес admin-cli, поки з’єднання відкрите.
+// Сеанс може завершити й окремий процес device-cli, поки з’єднання відкрите.
 function sessionActive(ws) {
   if (ws.readyState !== ws.OPEN) return false;
   if (q.get('SELECT 1 FROM tokens WHERE token_hash = ?', ws.tokenHash)) return true;

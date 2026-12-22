@@ -10,23 +10,25 @@ import { tr } from '../i18n.js';
 
 const r = Router();
 
-export function registrationOpen() {
-  return getSetting('registration', config.registration) === 'open';
-}
+/** Скільки людей мають тут обліковий запис (бот новин і друзі з інших пристроїв — не рахуються). */
+const people = () => q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0 AND is_remote = 0');
+
+/** Один пристрій — одна людина. Порожній пристрій із REGISTRATION=closed налаштовує лише той, хто тримає його в руках. */
+const mayRegister = (req) => config.registration === 'open' || isLocalRequest(req);
 
 /** Публічна інформація про сервер — мобільний застосунок перевіряє нею адресу. */
 r.get('/server-info', (req, res) => {
-  const users = q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0 AND is_remote = 0');
+  const users = people();
   res.json({
     app: 'zdybanka',
     name: getSetting('site_name', config.siteName),
     version: config.version,
-    // перший акаунт на пристрої із закритою реєстрацією (застосунок) створюється лише на ньому самому
-    registration_open: registrationOpen() || (users === 0 && isLocalRequest(req)),
+    registration_open: users === 0 && mayRegister(req),
     has_users: users > 0,
     limits: { file_mb: config.maxFileMB, photo_mb: config.maxPhotoMB, video_mb: config.maxVideoMB, audio_mb: config.maxAudioMB },
     compression: { video: compressionEnabled('video'), audio: compressionEnabled('audio'), video_res: config.videoRes },
     // пункт «Новини» видно одразу після запуску, ще до першого імпорту (він стартує за 15 с і триває хвилину)
+    podcasts: config.podcasts,
     news: config.telegram && q.val('SELECT COUNT(*) FROM tg_channels WHERE community_id IS NOT NULL OR enabled = 1') > 0,
     // обмін з друзями поруч (сторінка «Поруч»)
     p2p: config.p2p,
@@ -37,13 +39,8 @@ r.get('/server-info', (req, res) => {
 
 r.post('/auth/register', async (req, res) => {
   const b = req.body || {};
-  const usersCount = q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0 AND is_remote = 0');
-  if (!registrationOpen()) {
-    if (usersCount > 0) fail(403, tr('Реєстрацію закрито адміністратором'));
-    // порожній пристрій (щойно встановлений чи очищений): перший акаунт стає власником і адміністратором —
-    // його створює лише той, хто тримає пристрій у руках, а не будь-хто в тій самій мережі
-    if (!isLocalRequest(req)) fail(403, tr('Реєстрацію закрито: перший акаунт створюється на самому пристрої'));
-  }
+  if (people() > 0) fail(403, tr('На цьому пристрої вже є обліковий запис. Один пристрій — одна людина'));
+  if (!mayRegister(req)) fail(403, tr('Обліковий запис створюється на самому пристрої'));
 
   const login = str(b.login, 64);
   const password = String(b.password || '');
@@ -56,9 +53,8 @@ r.post('/auth/register', async (req, res) => {
 
   const t = now();
   const { id } = q.run(
-    'INSERT INTO users(login, password_hash, first_name, last_name, sex, birthday, is_admin, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    login, hashPassword(password), first, last, [0, 1, 2].includes(int(b.sex)) ? int(b.sex) : 0, str(b.birthday, 10),
-    usersCount === 0 ? 1 : 0, t, t,
+    'INSERT INTO users(login, password_hash, first_name, last_name, sex, birthday, is_owner, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+    login, hashPassword(password), first, last, [0, 1, 2].includes(int(b.sex)) ? int(b.sex) : 0, str(b.birthday, 10), t, t,
   );
   // ключі для обміну з друзями поруч — одразу, щоб людину було видно сусідам
   await p2pIdOf(id);

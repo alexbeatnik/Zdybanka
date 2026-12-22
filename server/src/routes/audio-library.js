@@ -97,7 +97,7 @@ export function audioLibrary(r, loadAudio, withAdded) {
   });
 
   r.put('/audio/:id/played', (req, res) => {
-    const { id } = loadAudio(req.params.id);
+    const { id } = loadAudio(req.params.id, req.user);
     q.run('INSERT OR REPLACE INTO audio_history(user_id, audio_id, played_at) VALUES (?, ?, ?)', req.user.id, id, now());
     res.json({ ok: true });
   });

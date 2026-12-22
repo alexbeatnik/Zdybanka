@@ -7,7 +7,7 @@
  * Відео з постами не завантажуються — лише обкладинка. Саме відео сервер забирає, коли його вмикають
  * (telegramVideo), і тримає, поки є пост; завелике для веб-версії Telegram дивляться в самому Telegram.
  *
- * На телефоні — лише через Wi‑Fi, якщо в адмінці не дозволено мобільний інтернет (повністю чи лише текст;
+ * На телефоні — лише через Wi‑Fi, якщо в налаштуваннях не дозволено мобільний інтернет (повністю чи лише текст;
  * фото до дописів, завантажених без них, докачуються через Wi‑Fi).
  *
  * Галочка «Видаляти прочитані» (власник пристрою, у «Новинах»): прочитані пости — прогорнуті в «Новинах» чи
@@ -17,9 +17,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { config, UPLOAD_DIR, hostNetwork } from './config.js';
 import { q, tx, getSetting, setSetting } from './db.js';
-import { now, removeUpload, fail } from './util.js';
+import { now, removeUpload, fail, decode } from './util.js';
 import { hashPassword } from './auth.js';
 import { deletePost, systemAlbum } from './models.js';
 import { mediaCaps, probe } from './media.js';
@@ -45,15 +47,6 @@ export function normalizeUsername(input) {
 }
 
 /* ---------- Розбір сторінки ---------- */
-
-const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', laquo: '«', raquo: '»', mdash: '—', ndash: '–', hellip: '…' };
-const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
-  if (e[0] === '#') {
-    const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return Number.isFinite(code) ? String.fromCodePoint(code) : all;
-  }
-  return ENT[e.toLowerCase()] ?? all;
-});
 
 /** Вміст <div class="cls…"> разом із вкладеними div. */
 function innerDiv(html, cls) {
@@ -466,17 +459,16 @@ async function saveVideo(channel, id, rel, extId) {
   const full = path.join(UPLOAD_DIR, rel);
   const part = `${full}.part`;
   fs.mkdirSync(path.dirname(full), { recursive: true });
-  const out = fs.createWriteStream(part);
   let size = 0;
   try {
-    for await (const chunk of v.body) {
-      size += chunk.length;
-      if (size > MAX_VIDEO) fail(413, tr('Відео завелике — подивіться його в Telegram'), { telegram: true });
-      if (!out.write(chunk)) await new Promise((ok) => out.once('drain', ok));
-    }
-    await new Promise((ok, bad) => out.end((e) => (e ? bad(e) : ok())));
+    await pipeline(Readable.fromWeb(v.body), async function* (src) {
+      for await (const chunk of src) {
+        size += chunk.length;
+        if (size > MAX_VIDEO) fail(413, tr('Відео завелике — подивіться його в Telegram'), { telegram: true });
+        yield chunk;
+      }
+    }, fs.createWriteStream(part));
   } catch (e) {
-    out.destroy();
     fs.rmSync(part, { force: true });
     throw e;
   }
