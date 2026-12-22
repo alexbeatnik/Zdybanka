@@ -53,7 +53,7 @@ test('звичайний сервер профіль не очищає: післ
   assert.equal((await s.api.get('/server-info')).body.can_reset, false);
   const reg = await s.api.post('/auth/register', { login: 'owner', password: 'secret123', first_name: 'Олексій' });
   const owner = client(s.base, reg.body.token);
-  const r = await owner.post('/admin/reset', { password: 'secret123' });
+  const r = await owner.post('/device/reset', { password: 'secret123' });
   assert.equal(r.status, 409);
   assert.equal(s.proc.exitCode, null, 'сервер працює далі');
   s.proc.kill();
@@ -67,29 +67,21 @@ test('власник очищає профіль: усе своє стерто, 
   assert.equal((await s.api.get('/server-info')).body.can_reset, true);
   const reg = await s.api.post('/auth/register', { login: 'owner', password: 'secret123', first_name: 'Олексій' });
   const owner = client(s.base, reg.body.token);
-  const guestReg = await s.api.post('/auth/register', { login: 'guest', password: 'secret123', first_name: 'Гість' });
-  const guest = client(s.base, guestReg.body.token);
   assert.equal((await owner.post('/wall', form({ text: 'Мій допис', photo: file('p.png', png(20, 20), 'image/png') }))).status, 201);
   assert.ok(fs.readdirSync(path.join(dir, 'uploads', 'photos')).length > 0);
 
-  // гість став адміністратором — але очистити пристрій усе одно може лише власник
-  assert.equal((await owner.post(`/admin/users/${guestReg.body.user.id}/admin`, { is_admin: true })).status, 200);
-  assert.equal((await guest.post('/admin/reset', { password: 'secret123' })).status, 403, 'лише власник');
-  assert.equal((await guest.post(`/admin/users/${reg.body.user.id}/admin`, { is_admin: false })).status, 400, 'власника не розжалувати');
-  assert.equal((await guest.del(`/admin/users/${reg.body.user.id}`)).status, 400, 'і не видалити');
-  assert.equal((await guest.get('/me')).body.user.is_owner, false);
   assert.equal((await owner.get('/me')).body.user.is_owner, true);
   // браузер іншого пристрою, підключений до цього, кнопки не бачить і стерти його не може
   const fromLan = { 'x-forwarded-for': '192.168.0.50' };
   assert.equal((await fetch(`${s.base}/api/server-info`, { headers: fromLan }).then((x) => x.json())).can_reset, false);
-  const remote = await fetch(`${s.base}/api/admin/reset`, {
+  const remote = await fetch(`${s.base}/api/device/reset`, {
     method: 'POST', headers: { ...fromLan, authorization: `Bearer ${reg.body.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ password: 'secret123' }),
   });
   assert.equal(remote.status, 403, 'лише на самому пристрої');
-  assert.equal((await owner.post('/admin/reset', { password: 'не той' })).status, 400, 'без правильного пароля — ні');
+  assert.equal((await owner.post('/device/reset', { password: 'не той' })).status, 400, 'без правильного пароля — ні');
   assert.equal(s.proc.exitCode, null);
 
-  assert.equal((await owner.post('/admin/reset', { password: 'secret123' })).status, 200);
+  assert.equal((await owner.post('/device/reset', { password: 'secret123' })).status, 200);
   assert.equal(await s.exited, 75, 'сервер виходить з кодом «запустіть мене знову»');
   assert.ok(fs.existsSync(path.join(dir, '.reset')), 'позначка лишилася до наступного запуску');
 
@@ -108,7 +100,7 @@ test('власник очищає профіль: усе своє стерто, 
   // і на чистому пристрої знову можна стати власником
   const fresh = await again.api.post('/auth/register', { login: 'owner2', password: 'secret123', first_name: 'Олексій' });
   assert.equal(fresh.status, 201);
-  assert.equal(fresh.body.user.is_admin, true);
+  assert.equal(fresh.body.user.is_owner, true);
   again.proc.kill();
   await again.exited;
 });
@@ -125,7 +117,7 @@ test('закрита реєстрація: перший акаунт на пор
   const reg = await s.api.post('/auth/register', { login: 'owner', password: 'secret123', first_name: 'Олексій' });
   assert.equal(reg.status, 201);
   assert.equal(reg.body.user.is_owner, true);
-  assert.equal((await s.api.post('/auth/register', who)).status, 403, 'далі — лише адміністратор додає людей');
+  assert.equal((await s.api.post('/auth/register', who)).status, 403, 'обліковий запис на пристрої один');
   s.proc.kill();
   await s.exited;
 });

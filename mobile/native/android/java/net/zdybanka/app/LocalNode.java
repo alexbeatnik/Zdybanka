@@ -95,7 +95,7 @@ public final class LocalNode {
     /**
      * Як телефон зараз у мережі — у файл, який читає вузол (HOST_NETWORK; telegram.js): wifi — безлімітна мережа,
      * mobile — лімітна (мобільний інтернет чи роздача з іншого телефона), none — мережі немає.
-     * Новини з Telegram через мобільний інтернет завантажуються, лише якщо людина дозволила це в адмінці.
+     * Новини з Telegram через мобільний інтернет завантажуються, лише якщо людина дозволила це в налаштуваннях.
      */
     private static synchronized void watchNetwork(Context ctx, File file) {
         if (netWatch != null) return;

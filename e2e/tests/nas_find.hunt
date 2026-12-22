@@ -1,13 +1,13 @@
 @title: nas_find
-@context: Адміністратор (Олена) на телефоні не знає адреси NAS: натискає «Знайти диски в мережі», відкриває знайдений NAS, заходить у спільну папку, а в ній — у потрібну папку, і додає саме її як відео. Відповіді про мережу підмінено — справжня мережа не перебирається.
+@context: Олена на телефоні не знає адреси NAS: натискає «Знайти диски в мережі», відкриває знайдений NAS, заходить у спільну папку, а в ній — у потрібну папку, і додає саме її як відео. Відповіді про мережу підмінено — справжня мережа не перебирається.
 @tags: regression
 @import: * from '../lib/env.hunt'
 
 STEP 1: Знайти диски в мережі
-    MOCK GET '/api/admin/library/nas' with '{fixtures}/nas_found.json'
-    MOCK POST '/api/admin/library/nas/shares' with '{fixtures}/nas_shares.json'
-    MOCK POST '/api/admin/library/nas/dirs' with '{fixtures}/nas_dirs.json'
-    NAVIGATE to '{site}/#/admin'
+    MOCK GET '/api/device/library/nas' with '{fixtures}/nas_found.json'
+    MOCK POST '/api/device/library/nas/shares' with '{fixtures}/nas_shares.json'
+    MOCK POST '/api/device/library/nas/dirs' with '{fixtures}/nas_dirs.json'
+    NAVIGATE to '{site}/#/settings?tab=device'
     USE Auth.SignIn
     VERIFY that 'Відео, музика й фото з диска' is present
     CLICK the 'Знайти диски в мережі' button

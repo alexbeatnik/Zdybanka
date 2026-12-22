@@ -30,7 +30,7 @@ export const AREAS = {
     dict: 'web/js/locales/en.js',
   },
   server: {
-    // db.js — лише SQL; admin-cli, backup і seed — для того, хто працює з кодом, вони поза src
+    // db.js — лише SQL; device-cli, backup і seed — для того, хто працює з кодом, вони поза src
     files: () => [...files(path.join(root, 'server', 'src'), /[/\\](db)\.js$|[/\\]locales$/), path.join(root, 'server', 'index.js')],
     dict: 'server/src/locales/en.js',
   },

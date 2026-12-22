@@ -534,7 +534,7 @@ export async function smbShares(folder) {
 }
 
 /**
- * Що в папці на NAS — для вибору папки в адмінці: { list: [{ name, dir, size, mtimeMs }] }.
+ * Що в папці на NAS — для вибору папки в налаштуваннях: { list: [{ name, dir, size, mtimeMs }] }.
  * Якщо справа в логіні (гостям закрито, пароль не той, цьому логіну закрито) — { login: 'що сказати людині' }.
  */
 export async function smbPeek(folder) {

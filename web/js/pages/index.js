@@ -17,7 +17,7 @@ import { bookmarksPage } from './bookmarks.js';
 import { notificationsPage } from './notifications.js';
 import { searchPage } from './search.js';
 import { settingsPage } from './settings.js';
-import { adminPage } from './admin.js';
+import { devicePage } from './device.js';
 import { newsPage } from './news.js';
 import { offlinePage, offlineVideoPage } from './offline.js';
 import { nearbyPage } from './nearby.js';
@@ -48,9 +48,7 @@ export function registerRoutes(route, go) {
   route('/post/:id', postPage);
   route('/notifications', notificationsPage);
   route('/search', searchPage);
-  // одна сторінка: спільне для всіх — вкладка, яку бачить адміністратор (стара адреса #/admin працює далі)
-  route('/settings', (ctx) => (ctx.query.tab === 'admin' ? adminPage : settingsPage)(ctx));
-  route('/admin', adminPage);
+  route('/settings', (ctx) => (ctx.query.tab === 'device' ? devicePage : settingsPage)(ctx));
   route('/news', newsPage);
   route('/offline', offlinePage);
   route('/offline/video', offlineVideoPage);

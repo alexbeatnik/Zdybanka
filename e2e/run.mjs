@@ -19,6 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const port = process.env.E2E_PORT || '3199';
 const site = `http://127.0.0.1:${port}`;
+const empty = `http://127.0.0.1:${Number(port) + 40}`; // порожній пристрій: обліковий запис створюють лише на такому (register.hunt)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zdybanka-e2e-'));
 const fixtures = path.join(tmp, 'fixtures');
 const env = { ...process.env, DATA_DIR: path.join(tmp, 'data'), PORT: port, HOST: '127.0.0.1', WEB_LANG: 'uk', UPDATE_CHECK: '0' }; // мова браузера тут різна, а сценарії шукають українські тексти
@@ -38,7 +39,7 @@ const clip = path.join(fixtures, 'Manul - Кліп.mp4');
 const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=15', '-t', '2', '-pix_fmt', 'yuv420p', clip]);
 if (ff.status !== 0 || !fs.existsSync(clip)) fs.writeFileSync(clip, Buffer.from('0000001866747970', 'hex'));
 
-// «диск» сервера для вкладки «Диск»: e2e/server.mjs додає «Фільми», «Ще відео», «Музика» й «Знімки»; «Телефон» адміністратор додає в тесті
+// «диск» сервера для вкладки «Диск»: e2e/server.mjs додає «Фільми», «Ще відео», «Музика» й «Знімки»; «Телефон» Олена додає в тесті
 const nas = path.join(tmp, 'nas');
 const nasPut = (rel, data) => {
   fs.mkdirSync(path.dirname(path.join(nas, rel)), { recursive: true });
@@ -142,8 +143,12 @@ if (seed.status !== 0) {
 
 // e2e/server.mjs — той самий сервер, але з підміненим Telegram (тести новин без інтернету)
 const server = spawn(process.execPath, [...nodeArgs, 'e2e/server.mjs'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+const fresh = spawn(process.execPath, [...nodeArgs, 'server/index.js'], {
+  cwd: root, env: { ...env, DATA_DIR: path.join(tmp, 'empty'), PORT: new URL(empty).port, TELEGRAM: '0', P2P_DISCOVERY: '0' }, stdio: ['ignore', 'ignore', 'inherit'],
+});
 const stop = () => {
   server.kill();
+  fresh.kill();
   if (!process.env.E2E_KEEP) fs.rmSync(tmp, { recursive: true, force: true });
   else console.log(`Дані тестового запуску: ${tmp}`);
 };
@@ -151,7 +156,7 @@ const stop = () => {
 let up = false;
 for (let i = 0; i < 100 && !up; i++) {
   try {
-    up = (await fetch(`${site}/api/server-info`)).ok;
+    up = (await Promise.all([site, empty].map((s) => fetch(`${s}/api/server-info`)))).every((r) => r.ok);
   } catch {
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -166,7 +171,7 @@ console.log(`Тестовий сервер: ${site}`);
 /* ---------- Manul ---------- */
 
 const manul = process.env.MANUL || 'manul';
-const run = spawnSync(manul, ['run', ...process.argv.slice(2), '--var', `site=${site}`, '--var', `fixtures=${fixtures}`, '--var', `nas=${nas}`, 'tests/'], { cwd: here, stdio: 'inherit' });
+const run = spawnSync(manul, ['run', ...process.argv.slice(2), '--var', `site=${site}`, '--var', `empty=${empty}`, '--var', `fixtures=${fixtures}`, '--var', `nas=${nas}`, 'tests/'], { cwd: here, stdio: 'inherit' });
 if (run.error) console.error(`Не вдалося запустити Manul (${manul}): ${run.error.message}\nВстановіть: pip install manul-browser`);
 stop();
 process.exit(run.status ?? 1);

@@ -57,7 +57,8 @@ export const config = {
   // тоді власник може очистити профіль на цьому пристрої (src/reset.js)
   hostRestart: env.HOST_RESTART === '1',
   deviceName: (env.DEVICE_NAME || os.hostname().replace(/\.local$/, '')).slice(0, 60),
-  // Реєстрація: open | closed (адміністратор може змінити в панелі)
+  // Один пристрій — одна людина: обліковий запис створюється, лише поки їх немає. open — з будь-якого пристрою в мережі,
+  // closed — лише на самому пристрої
   registration: env.REGISTRATION || 'open',
   version,
 };

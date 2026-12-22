@@ -19,7 +19,7 @@ import familyRoutes from './routes/families.js';
 import groupRoutes from './routes/groups.js';
 import messagesRoutes from './routes/messages.js';
 import notificationsRoutes from './routes/notifications.js';
-import adminRoutes from './routes/admin.js';
+import deviceRoutes from './routes/device.js';
 import libraryRoutes, { libraryFiles } from './routes/library.js';
 import { nodeRoutes as p2pNode, apiRoutes as p2pApi } from './routes/p2p.js';
 import { guestStream } from './p2p/watching.js';
@@ -95,7 +95,7 @@ export function createApp() {
   api.use(notificationsRoutes);
   api.use(libraryRoutes);
   api.use(p2pApi);
-  api.use(adminRoutes);
+  api.use(deviceRoutes);
   api.use((req, res) => res.status(404).json({ error: tr('Невідомий метод API') }));
   api.use(errorHandler);
   app.use('/api', api);

@@ -516,8 +516,9 @@ function ownReceipt(userId, k, ids, sender) {
   });
   changed(res);
   if (k === 'read') {
-    for (const { to_id: peerId } of q.all('SELECT DISTINCT to_id FROM messages WHERE id IN (SELECT value FROM json_each(?))', inList(res))) {
-      events.emit('msg_read', { userId, peerId });
+    const rows = q.all('SELECT id, to_id FROM messages WHERE id IN (SELECT value FROM json_each(?))', inList(res));
+    for (const [peerId, messages] of Map.groupBy(rows, (row) => row.to_id)) {
+      events.emit('msg_read', { userId, peerId, ids: messages.map((m) => m.id) });
     }
   }
   return res;
@@ -873,7 +874,9 @@ function readHere(userId, ids) {
   const rows = q.all('SELECT id, from_id FROM messages WHERE to_id = ? AND is_read = 0 AND gid IN (SELECT value FROM json_each(?))', userId, inList(ids));
   if (!rows.length) return;
   q.run('UPDATE messages SET is_read = 1 WHERE id IN (SELECT value FROM json_each(?))', inList(rows.map((r) => r.id)));
-  for (const peerId of new Set(rows.map((r) => r.from_id))) events.emit('msg_seen', { userId, peerId });
+  for (const [peerId, messages] of Map.groupBy(rows, (row) => row.from_id)) {
+    events.emit('msg_seen', { userId, peerId, ids: messages.map((m) => m.id) });
+  }
 }
 
 /** Свій пристрій dev уже має файли з наших листів ids: коли їх мають усі, кому лист, — копії прибираємо. */

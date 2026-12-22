@@ -1,4 +1,4 @@
-// Консольна утиліта (npm run admin) і демо-дані (npm run demo) — окремими процесами, як їх запускає людина.
+// Консольна утиліта (npm run device) і демо-дані (npm run demo) — окремими процесами, як їх запускає людина.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,75 +24,95 @@ function run(dir, script, ...args) {
   });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 }
-const cli = (dir, ...args) => run(dir, 'server/admin-cli.js', ...args);
+const cli = (dir, ...args) => run(dir, 'server/device-cli.js', ...args);
 const sql = (dir, code) => run(dir, '-e', `import('./server/src/db.js').then(({ q }) => { ${code} })`);
 const botFirst = (dir) => run(dir, '-e', "import('./server/src/telegram.js').then((m) => m.botUser())");
 
-test('demo: створює людей (Олена — адміністратор), повторний запуск нічого не ламає', () => {
+test('demo: створює людей (Олена — власниця), повторний запуск нічого не ламає', () => {
   const dir = dataDir();
   const first = run(dir, 'server/seed.js');
   assert.equal(first.code, 0, first.out);
   assert.match(first.out, /olena, taras, maria, andriy/);
   const users = cli(dir, 'users').out;
-  assert.match(users, /olena\s+Олена Коваль\s+адмін/);
+  assert.match(users, /olena\s+Олена Коваль\s+власник/);
   assert.match(users, /taras\s+Тарас Шевчук\s+остання/);
   const again = run(dir, 'server/seed.js');
   assert.equal(again.code, 0);
   assert.match(again.out, /Демо-дані вже є/);
 });
 
-test('demo після появи бота новин: бот не «існуючий користувач», Олена — адміністратор', () => {
+test('demo після появи бота новин: бот не «існуючий користувач», Олена — власниця', () => {
   const dir = dataDir();
   assert.equal(botFirst(dir).code, 0);
   const r = run(dir, 'server/seed.js');
   assert.ok(!/став другом/.test(r.out), r.out);
-  assert.match(cli(dir, 'users').out, /olena\s+Олена Коваль\s+адмін/);
+  assert.match(cli(dir, 'users').out, /olena\s+Олена Коваль\s+власник/);
   assert.ok(!/telegram/.test(cli(dir, 'users').out), 'бота в списку немає');
 });
 
-test('create: перший — адміністратор (навіть якщо бот уже є), далі — ні; логін перевіряється', () => {
+test('create: один обліковий запис на пристрій (бот новин — не рахується); логін перевіряється', () => {
   const dir = dataDir();
   botFirst(dir);
-  const a = cli(dir, 'create', 'oleksii', 'Олексій', 'Поляков', 'secret123');
-  assert.equal(a.code, 0, a.out);
-  assert.match(a.out, /адміністратор/);
-  const b = cli(dir, 'create', 'olena', 'Олена');
-  assert.match(b.out, /Пароль: [a-z0-9]{10}/, 'пароль згенеровано');
-  assert.ok(!/адміністратор/.test(b.out));
-  assert.equal(cli(dir, 'create', 'olena', 'Друга').code, 1, 'логін зайнятий');
-  assert.equal(cli(dir, 'create', 'x', 'Ікс').code, 1, 'логін закороткий');
   assert.equal(cli(dir, 'create').code, 1);
+  assert.equal(cli(dir, 'create', 'x', 'Ікс').code, 1, 'логін закороткий');
+  const a = cli(dir, 'create', 'oleksii', 'Олексій', 'Поляков');
+  assert.equal(a.code, 0, a.out);
+  assert.match(a.out, /Пароль: [a-z0-9]{10}/, 'пароль згенеровано');
+  assert.match(cli(dir, 'users').out, /oleksii\s+Олексій Поляков\s+власник/);
+  const b = cli(dir, 'create', 'olena', 'Олена');
+  assert.equal(b.code, 1);
+  assert.match(b.out, /вже є обліковий запис «oleksii»/);
 });
 
-test('password / admin / unadmin / logout / delete', () => {
+test('password / logout / delete', () => {
   const dir = dataDir();
-  cli(dir, 'create', 'oleksii', 'Олексій', '', 'secret123');
-  cli(dir, 'create', 'olena', 'Олена', '', 'secret123');
+  run(dir, 'server/seed.js'); // як старий сервер: облікових записів кілька
   assert.equal(cli(dir, 'password', 'olena', '123').code, 1, 'закороткий пароль');
   assert.match(cli(dir, 'password', 'olena', 'newsecret').out, /змінено/);
   assert.equal(cli(dir, 'password', 'nobody').code, 1);
-
-  assert.equal(cli(dir, 'unadmin', 'oleksii').code, 1, 'останнього адміністратора не зняти');
-  assert.match(cli(dir, 'admin', 'olena').out, /тепер адміністратор/);
-  assert.equal(cli(dir, 'unadmin', 'oleksii').code, 0);
   assert.match(cli(dir, 'logout', 'olena').out, /Завершено сеансів: 0/);
 
-  assert.equal(cli(dir, 'delete', 'olena').code, 1, 'без --yes не видаляє');
-  assert.match(cli(dir, 'delete', 'olena', '--yes').out, /останній адміністратор/);
-  assert.equal(cli(dir, 'delete', 'oleksii', '--yes').code, 0);
-  assert.ok(!/oleksii/.test(cli(dir, 'users').out));
+  assert.equal(cli(dir, 'delete', 'taras').code, 1, 'без --yes не видаляє');
+  assert.match(cli(dir, 'delete', 'olena', '--yes').out, /це власник пристрою/);
+  assert.equal(cli(dir, 'delete', 'taras', '--yes').code, 0);
+  assert.ok(!/taras/.test(cli(dir, 'users').out));
 });
 
-test('registration і невідома команда', () => {
+test('довідка й невідома команда', () => {
   const dir = dataDir();
-  assert.match(cli(dir, 'registration').out, /відкрита/);
-  assert.match(cli(dir, 'registration', 'closed').out, /закрита/);
-  assert.equal(cli(dir, 'registration', 'maybe').code, 1);
-  const bad = cli(dir, 'frobnicate');
-  assert.equal(bad.code, 1);
-  assert.match(bad.out, /Невідома команда/);
-  assert.match(cli(dir, 'help').out, /npm run admin -- users/);
-  assert.match(cli(dir, 'users').out, /Користувачів ще немає/);
+  for (const name of ['frobnicate', 'admin', 'registration']) {
+    const bad = cli(dir, name);
+    assert.equal(bad.code, 1);
+    assert.match(bad.out, /Невідома команда/);
+  }
+  assert.match(cli(dir, 'help').out, /npm run device -- users/);
+  assert.match(cli(dir, 'users').out, /Облікового запису ще немає/);
+});
+
+test('міграція 40: власник рівно один — найстарший адміністратор; інші облікові записи лишаються', () => {
+  const dir = dataDir();
+  run(dir, 'server/seed.js');
+  botFirst(dir);
+  const old = (admins) => sql(dir, `q.run("UPDATE users SET is_owner = login IN (${admins.map((l) => `'${l}'`).join(', ')})");
+    q.run("INSERT OR REPLACE INTO settings(key, value) VALUES ('registration', 'open')");
+    q.run('ALTER TABLE users RENAME COLUMN is_owner TO is_admin'); q.run('PRAGMA user_version = 39');`);
+  const now = () => {
+    const r = sql(dir, `console.log(JSON.stringify([q.all('SELECT login FROM users WHERE is_owner = 1').map((u) => u.login),
+      q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0'), q.val("SELECT COUNT(*) FROM settings WHERE key = 'registration'")]))`);
+    assert.equal(r.code, 0, r.out);
+    return JSON.parse(r.out.trim().split('\n').at(-1));
+  };
+  assert.equal(old(['maria', 'taras']).code, 0);
+  assert.deepEqual(now(), [['taras'], 4, 0]);
+  assert.equal(old([]).code, 0);
+  assert.deepEqual(now(), [['olena'], 4, 0], 'адміністратора не було — власник той, хто з’явився першим');
+
+  // без людей (лише бот новин) власника ще немає
+  const empty = dataDir();
+  botFirst(empty);
+  assert.equal(sql(empty, "q.run('ALTER TABLE users RENAME COLUMN is_owner TO is_admin'); q.run('PRAGMA user_version = 39');").code, 0);
+  const r = sql(empty, "console.log(q.val('SELECT COUNT(*) FROM users WHERE is_owner = 1'), q.val('SELECT COUNT(*) FROM users'))");
+  assert.match(r.out, /^0 1/, r.out);
 });
 
 test('міграції: стара база оновлюється до поточної версії без втрати даних', () => {
@@ -113,7 +133,7 @@ test('міграції: стара база оновлюється до пото
   const undoP2p = undoMail + ['users_p2p', 'posts_gid', 'photos_gid', 'comments_gid'].map((i) => `q.run('DROP INDEX ${i}');`).join(' ')
     + ['p2p_local', 'p2p_journals', 'p2p_entries', 'p2p_friends', 'p2p_people', 'p2p_blobs', 'p2p_need', 'p2p_gone', 'p2p_pairs'].map((t) => `q.run('DROP TABLE ${t}');`).join(' ')
     + ['users p2p_id', 'users is_remote', 'posts gid', 'photos gid', 'comments gid'].map((c) => `q.run('ALTER TABLE ${c.split(' ')[0]} DROP COLUMN ${c.split(' ')[1]}');`).join(' ');
-  const back = sql(dir, `${undoP2p} q.run('DROP INDEX posts_ext'); q.run('ALTER TABLE posts DROP COLUMN ext_id'); q.run('DROP TABLE tg_channels'); q.run('ALTER TABLE users DROP COLUMN is_bot'); q.run('DROP TABLE library_tracks'); q.run('DROP TABLE library_folders'); q.run('PRAGMA user_version = 5');`);
+  const back = sql(dir, `${undoP2p} q.run('DROP INDEX posts_ext'); q.run('ALTER TABLE posts DROP COLUMN ext_id'); q.run('DROP TABLE tg_channels'); q.run('ALTER TABLE users DROP COLUMN is_bot'); q.run('DROP TABLE library_tracks'); q.run('DROP TABLE library_folders'); q.run('ALTER TABLE users RENAME COLUMN is_owner TO is_admin'); q.run('PRAGMA user_version = 5');`);
   assert.equal(back.code, 0, back.out);
   const after = sql(dir, "console.log(q.val('PRAGMA user_version'), q.val('SELECT COUNT(*) FROM tg_channels'), q.val(\"SELECT login FROM users\"))");
   assert.equal(after.code, 0, after.out);
@@ -144,6 +164,7 @@ test('міграція 35 (папки з фото): таблицю папок п
     q.run('DROP TABLE dialog_folders');
     q.run('DROP TABLE message_pins');
     q.run('DROP TABLE message_reactions');
+    q.run('ALTER TABLE users RENAME COLUMN is_owner TO is_admin');
     q.run('PRAGMA user_version = 34');
   `);
   assert.equal(prep.code, 0, prep.out);

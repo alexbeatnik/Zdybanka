@@ -374,7 +374,7 @@ r.post('/wall', photoUpload('photo', 'photos', 9), async (req, res) => {
 r.delete('/posts/:id', async (req, res) => {
   const p = loadPost(req.params.id);
   const me = req.user;
-  const allowed = p.author_id === me.id || me.is_admin
+  const allowed = p.author_id === me.id || me.is_owner
     || (p.owner_type === 'user' && p.owner_id === me.id);
   if (!allowed) fail(403, tr('Немає прав видалити цей запис'));
   await keepAvatar(p.author_id, () => tx(() => {
@@ -459,7 +459,7 @@ r.delete('/comments/:id', async (req, res) => {
   const c = q.get('SELECT * FROM comments WHERE id = ?', int(req.params.id));
   if (!c) fail(404, tr('Коментар не знайдено'));
   const m = commentModerators(c.target_type, c.target_id);
-  const allowed = c.author_id === req.user.id || req.user.is_admin || (m && m.mods.includes(req.user.id));
+  const allowed = c.author_id === req.user.id || req.user.is_owner || (m && m.mods.includes(req.user.id));
   if (!allowed) fail(403, tr('Немає прав'));
   q.run('DELETE FROM comments WHERE id = ?', c.id);
   if (c.gid) {

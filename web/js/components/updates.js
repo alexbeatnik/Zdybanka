@@ -25,12 +25,12 @@ const read = () => {
 const write = (v) => localStorage.setItem(KEY, JSON.stringify({ ...read(), ...v }));
 const auto = () => cfg.updates !== false && localStorage.getItem(AUTO) !== 'off';
 
-/** Що оновлювати: цей застосунок — або, у браузері, сам сервер (це справа адміністратора). null — нічого. */
+/** Що оновлювати: цей застосунок — або, у браузері, сам сервер (це справа власника пристрою). null — нічого. */
 function target() {
   const version = window.SERVER_INFO?.version;
   if (desktop) return { platform: desktop.platform, arch: cfg.arch, pkg: cfg.pkg, version: cfg.version };
   if (window.ZdybankaNode && location.hostname === '127.0.0.1') return { platform: 'android', arch: 'arm64', version };
-  return !isApp && me()?.is_admin ? { platform: 'web', version } : null;
+  return !isApp && me()?.is_owner ? { platform: 'web', version } : null;
 }
 
 const found = (t = target()) => {

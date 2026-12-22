@@ -1,126 +1,43 @@
 import { get, post, patch, del, emit } from '../api.js';
-import { html, $, action, formHandler, setTitle, modal, confirmBox, toast, fdate, fsize, avatarUrl, busy, popover, groupAvatarUrl, pl, showError } from '../ui.js';
+import { html, $, action, formHandler, setTitle, modal, confirmBox, toast, fdate, fsize, busy, popover, groupAvatarUrl, pl } from '../ui.js';
 import { icon } from '../icons.js';
 import { me } from '../state.js';
-import { reload } from '../router.js';
 import { dirHref, forgetDiskFolders } from './library.js';
 import { bindJumps, prefsHeader } from './settings.js';
 import { connectDirect } from '../components/disk-direct.js';
 import { tr } from '../i18n.js';
 
-/** Вкладка «Адміністрування» в налаштуваннях: те, що спільне для всіх на цьому сервері. */
-export async function adminPage(ctx) {
-  if (!me().is_admin) throw Object.assign(new Error(tr('Лише для адміністратора')), { status: 404 });
-  setTitle(tr('Адміністрування'));
-  const [stats, settings, users, tg, lib] = await Promise.all([get('/admin/stats'), get('/admin/settings'), get('/admin/users'), get('/admin/telegram'), get('/admin/library')]);
+/** Вкладка «Цей пристрій» у налаштуваннях: папки з диска, новини й скільки всього тут зберігається. */
+export async function devicePage(ctx) {
+  if (!me().is_owner) throw Object.assign(new Error(tr('Лише для власника пристрою')), { status: 404 });
+  setTitle(tr('Цей пристрій'));
+  const [stats, tg, lib] = await Promise.all([get('/device/stats'), get('/device/telegram'), get('/device/library')]);
   ctx.render(html`
-    <div class="settings admin">
-      ${prefsHeader('admin', [
-        ['admin-disk', tr('Папки з диска'), 'server'],
-        ['admin-news', tr('Новини'), 'newspaper'],
-        ['admin-people', tr('Люди'), 'users'],
+    <div class="settings device_settings">
+      ${prefsHeader('device', [
+        ['device-disk', tr('Папки з диска'), 'server'],
+        ['device-news', tr('Новини'), 'newspaper'],
       ])}
       <div class="settings_block">
-      <div class="admin_stats">
+      <div class="device_stats">
         ${[
-          ['users', tr('Люди'), stats.users], ['edit', tr('Дописи'), stats.posts], ['comment', tr('Коментарі'), stats.comments], ['chat', tr('Повідомлення'), stats.messages],
+          ['users', tr('Друзі'), stats.friends], ['edit', tr('Дописи'), stats.posts], ['comment', tr('Коментарі'), stats.comments], ['chat', tr('Повідомлення'), stats.messages],
           ['globe', tr('Канали'), stats.channels], ['image', tr('Фото'), stats.photos], ['video', tr('Відео'), stats.videos], ['music', tr('Треки'), stats.audios],
         ].map(([ic, l, v]) => html`<div class="stat">${icon(ic, 18)}<b>${v}</b><span>${l}</span></div>`)}
       </div>
-      <div class="admin_disk">${icon('server', 16)} ${stats.files} файлів · ${fsize(stats.disk_bytes)} · <code>${stats.data_dir}</code></div>
-      <div class="admin_disk">${icon('sparkle', 16)} ${!stats.media.enabled ? tr('Стиснення медіа вимкнено (MEDIA_COMPRESS=0)')
+      <div class="device_disk">${icon('server', 16)} ${stats.files} файлів · ${fsize(stats.disk_bytes)} · <code>${stats.data_dir}</code></div>
+      <div class="device_disk">${icon('sparkle', 16)} ${!stats.media.enabled ? tr('Стиснення медіа вимкнено (MEDIA_COMPRESS=0)')
         : stats.media.ffmpeg ? html`Стиснення медіа: ffmpeg ${stats.media.version} · відео ${stats.media.video ? tr('так') : tr('ні')} · аудіо ${stats.media.audio ? tr('так') : tr('ні')}${stats.media.queue ? tr` · у черзі: ${stats.media.queue}` : ''}`
         : html`<span class="danger">ffmpeg не знайдено — відео й аудіо не стискаються.</span> Встановіть ffmpeg і перезапустіть сервер.`}</div>
       </div>
 
-      <div class="settings_block lib_block" id="admin-disk">${libBlock(lib)}</div>
+      <div class="settings_block lib_block" id="device-disk">${libBlock(lib)}</div>
 
-      <div class="settings_block tg_block" id="admin-news">${tgBlock(tg)}</div>
-
-      <div class="settings_block" id="admin-people">
-        <div class="sub_head">${icon('users', 18)} Люди <a role="button" tabindex="0" class="btn btn_small admin_add" data-act="admin-add-user">${icon('user-plus', 16)}Додати</a></div>
-        <div class="person_list admin_users">${users.items.map((u) => html`
-          <div class="person_row">
-            <a href="#/u/${u.id}" class="person_ava ava${u.online ? ' is_online' : ''}"><img src="${avatarUrl(u)}" alt="" loading="lazy"></a>
-            <div class="person_info">
-              <a href="#/u/${u.id}" class="person_name">${u.name}</a>${u.is_admin ? html` <span class="badge">адмін</span>` : ''}
-              <div class="person_sub">@${u.login} · з нами з ${fdate(u.created_at)} · ${u.online ? tr('онлайн') : u.last_seen ? tr`активність ${fdate(u.last_seen)}` : tr('ще не заходив(-ла)')}</div>
-            </div>
-            <div class="person_acts">
-              <a role="button" tabindex="0" class="icon_btn" data-act="admin-user-menu" data-id="${u.id}" data-name="${u.name}" data-admin="${u.is_admin ? 1 : ''}" data-self="${u.id === me().id ? 1 : ''}" title="Дії" aria-label="Дії з користувачем ${u.name}">${icon('more', 20)}</a>
-            </div>
-          </div>`)}</div>
-        <label class="check_row admin_reg"><input type="checkbox" class="reg_toggle" ${settings.registration === 'open' ? 'checked' : ''}>
-          <span>Дозволити іншим реєструватися на цьому пристрої<small>Хто в цій самій мережі відкриє його адресу, зможе створити тут акаунт. Інакше нових людей додаєте ви кнопкою «Додати».</small></span></label>
-      </div>
+      <div class="settings_block tg_block" id="device-news">${tgBlock(tg)}</div>
     </div>`);
   bindJumps(ctx.el);
-  $('.reg_toggle', ctx.el).onchange = async (e) => {
-    const on = e.target.checked;
-    try {
-      await patch('/admin/settings', { registration: on ? 'open' : 'closed' });
-      toast(on ? tr('Тепер інші в мережі можуть зареєструватися на цьому пристрої') : tr('Реєстрацію закрито: нових людей додаєте ви'));
-    } catch (err) {
-      e.target.checked = !on;
-      showError(err);
-    }
-  };
   if (lib.music.scan.running) libTimer = setTimeout(() => showLib().catch(() => {}), 3000);
 }
-
-action('admin-user-menu', (el) => {
-  const { id, name, admin, self } = el.dataset;
-  const items = [{ text: tr('Новий пароль'), icon: 'lock', onClick: () => adminPassword(id, name) }];
-  if (!self) {
-    items.push({ text: admin ? tr('Зняти права адміна') : tr('Зробити адміном'), icon: 'shield', onClick: async () => {
-      await post(`/admin/users/${id}/admin`, { is_admin: !admin });
-      reload();
-    } });
-    items.push('sep', { text: tr('Видалити'), icon: 'trash', danger: true, onClick: async () => {
-      if (!(await confirmBox(tr`Видалити ${name} разом з усіма дописами, фото, відео й повідомленнями? Цю дію не можна скасувати.`, { ok: tr('Видалити назавжди') }))) return;
-      await del(`/admin/users/${id}`);
-      reload();
-    } });
-  }
-  popover(el, items, { head: name });
-});
-
-function adminPassword(id, name) {
-  modal({
-    title: tr`Новий пароль: ${name}`,
-    body: html`<input type="text" class="box_input" name="password" minlength="6" placeholder="Щонайменше 6 символів" autocomplete="off">
-      <div class="hint">Усі сеанси цього користувача буде завершено.</div>`,
-    buttons: [
-      { text: tr('Встановити'), primary: true, onClick: async (b) => { await post(`/admin/users/${id}/password`, { password: $('input', b.body).value }); toast(tr('Пароль змінено')); } },
-      { text: tr('Скасувати') },
-    ],
-  });
-}
-
-action('admin-add-user', () => {
-  modal({
-    title: tr('Новий користувач'),
-    body: html`
-      <label class="form_row"><span class="form_label">Ім’я</span><span class="form_input"><input name="first_name" maxlength="50"></span></label>
-      <label class="form_row"><span class="form_label">Прізвище</span><span class="form_input"><input name="last_name" maxlength="50"></span></label>
-      <label class="form_row"><span class="form_label">Стать</span><span class="form_input"><select name="sex"><option value="1">жіноча</option><option value="2">чоловіча</option></select></span></label>
-      <label class="form_row"><span class="form_label">Логін</span><span class="form_input"><input name="login" maxlength="64" autocapitalize="off"></span></label>
-      <label class="form_row"><span class="form_label">Пароль</span><span class="form_input"><input name="password" minlength="6" autocomplete="off"></span></label>`,
-    buttons: [
-      {
-        text: tr('Створити'),
-        primary: true,
-        onClick: async (b) => {
-          const v = (n) => $(`[name=${n}]`, b.body).value;
-          await post('/admin/users', { first_name: v('first_name'), last_name: v('last_name'), sex: Number(v('sex')), login: v('login'), password: v('password') });
-          toast(tr('Користувача створено'));
-          reload();
-        },
-      },
-      { text: tr('Скасувати') },
-    ],
-  });
-});
 
 /* ---------- Папки з диска: локального, USB чи мережевого ---------- */
 
@@ -146,7 +63,7 @@ function libBlock(d) {
     <div class="sub_head">${icon('server', 18)} Відео, музика й фото з диска</div>
     <p class="muted lib_help">Будь-яка папка на цьому пристрої: на його диску чи на USB-диску. Або папка на мережевому диску (NAS) —
       знайдіть його кнопкою нижче чи вкажіть адресу <code>smb://nas.local/Video</code>, і пристрій читатиме NAS сам, навіть телефон. Без пароля — вхід гостем.
-      Додавайте скільки завгодно папок — сервер лише читає їх, а люди бачать їх у вкладці «Диск» розділів «Відео», «Музика» й «Фото».${d.cache_bytes ? tr` Копії для браузера займають ${fsize(d.cache_bytes)} з ${d.cache_limit_gb} ГБ.` : ''}</p>
+      Додавайте скільки завгодно папок: Здибанка лише читає їх, а відкриваються вони у вкладці «Диск» розділів «Відео», «Музика» й «Фото».${d.cache_bytes ? tr` Копії для браузера займають ${fsize(d.cache_bytes)} з ${d.cache_limit_gb} ГБ.` : ''}</p>
     ${window.ZdybankaFolders ? html`
       <div class="lib_phone">
         <a role="button" tabindex="0" class="btn btn_small" data-act="lib-phone" data-kind="audio">${icon('music', 16)} Папка з музикою на телефоні</a>
@@ -186,7 +103,7 @@ let libTimer = 0;
 async function showLib() {
   clearTimeout(libTimer);
   forgetDiskFolders();
-  const d = await get('/admin/library');
+  const d = await get('/device/library');
   const box = $('.lib_block');
   if (!box) return;
   // форму лишаємо ту саму: поки сервер складає список музики, блок оновлюється щокілька секунд, а людина саме вписує нову папку
@@ -206,7 +123,7 @@ document.addEventListener('input', (e) => {
 });
 
 formHandler('lib-add', async (f) => {
-  await busy($('button', f), () => post('/admin/library', { name: f.title.value, path: f.path.value, kind: f.kind.value, user: f.user.value, password: f.password.value }));
+  await busy($('button', f), () => post('/device/library', { name: f.title.value, path: f.path.value, kind: f.kind.value, user: f.user.value, password: f.password.value }));
   f.reset();
   f.classList.remove('is_nas');
   await showLib();
@@ -309,7 +226,7 @@ function nasLogin(dev, message, retry, user = '') {
 }
 
 async function openNas(dev, btn, auth) {
-  const d = await busy(btn, () => post('/admin/library/nas/shares', { address: dev.dataset.address, ...auth }));
+  const d = await busy(btn, () => post('/device/library/nas/shares', { address: dev.dataset.address, ...auth }));
   if (!d) return;
   if (d.login) {
     nasLogin(dev, d.login, (a, b) => openNas(dev, b, a), auth.user);
@@ -320,7 +237,7 @@ async function openNas(dev, btn, auth) {
 }
 
 async function openDir(dev, btn, stack, auth = dev.nasAuth || {}) {
-  const d = await busy(btn, () => post('/admin/library/nas/dirs', { url: stack[stack.length - 1].url, ...auth }));
+  const d = await busy(btn, () => post('/device/library/nas/dirs', { url: stack[stack.length - 1].url, ...auth }));
   if (!d) return;
   if (d.login) {
     nasLogin(dev, d.login, (a, b) => openDir(dev, b, stack, a), auth.user);
@@ -335,7 +252,7 @@ action('nas-find', async (el) => {
   const box = $('.nas_found');
   box.innerHTML = String(html`<p class="muted nas_none">Шукаємо диски в мережі… Це кілька секунд.</p>`);
   try {
-    box.innerHTML = String(nasFound(await busy(el, () => get('/admin/library/nas'))));
+    box.innerHTML = String(nasFound(await busy(el, () => get('/device/library/nas'))));
   } catch (e) {
     box.innerHTML = '';
     throw e;
@@ -362,7 +279,7 @@ formHandler('nas-login', (f) => devOf(f).nasRetry?.({ user: f.user.value, passwo
 
 async function addShare(dev, btn, { kind, name, url }, auth = dev.nasAuth || {}) {
   try {
-    if (!(await busy(btn, () => post('/admin/library', { name, path: url, kind, user: auth.user || '', password: auth.password || '' })))) return;
+    if (!(await busy(btn, () => post('/device/library', { name, path: url, kind, user: auth.user || '', password: auth.password || '' })))) return;
   } catch (e) {
     // NAS показав папку, але гостю (чи цьому логіну) її не відкриває — просимо логін, а потім додаємо
     if (!e.data?.login) throw e;
@@ -378,7 +295,7 @@ async function addShare(dev, btn, { kind, name, url }, auth = dev.nasAuth || {})
 action('nas-add', (el) => addShare(devOf(el), el, { ...el.dataset }));
 
 action('lib-rescan', async (el) => {
-  await busy(el, () => post('/admin/library/rescan'));
+  await busy(el, () => post('/device/library/rescan'));
   await showLib();
 });
 
@@ -404,7 +321,7 @@ action('lib-phone', (el) => {
       showError(new Error(tr('Цю папку додати не вийде: оберіть папку в пам’яті телефона чи на SD-картці.')));
       return;
     }
-    const added = await busy(el, () => post('/admin/library', { path: r.path, kind: r.kind }));
+    const added = await busy(el, () => post('/device/library', { path: r.path, kind: r.kind }));
     if (!added) return;
     await showLib();
     toast(tr`Папку «${added.name}» додано — її видно у вкладці «Диск»`);
@@ -426,7 +343,7 @@ action('lib-login', (el) => {
         primary: true,
         onClick: async (b) => {
           const v = (n) => $(`[name=${n}]`, b.body).value;
-          await patch(`/admin/library/${id}`, { user: v('user'), password: v('password') });
+          await patch(`/device/library/${id}`, { user: v('user'), password: v('password') });
           await showLib();
           toast(tr`«${name}» знову відкривається`);
         },
@@ -443,7 +360,7 @@ action('lib-direct', (el) => connectDirect(el.dataset.id, showLib));
 
 action('lib-remove', async (el) => {
   if (!(await confirmBox(tr`Прибрати папку «${el.dataset.name}»? Файли на диску залишаться як є.`, { ok: tr('Прибрати') }))) return;
-  await del(`/admin/library/${el.dataset.id}`);
+  await del(`/device/library/${el.dataset.id}`);
   await showLib();
 });
 
@@ -466,7 +383,7 @@ function tgBlock(d) {
     </div>`}`;
   return html`
     <div class="sub_head">${icon('send', 18)} Новини з Telegram
-      ${d.enabled ? html`<a role="button" tabindex="0" class="btn btn_small btn_gray admin_add${d.running ? ' busy' : ''}" data-act="tg-refresh">${icon('repeat', 16)}Оновити зараз</a>` : ''}</div>
+      ${d.enabled ? html`<a role="button" tabindex="0" class="btn btn_small btn_gray head_act${d.running ? ' busy' : ''}" data-act="tg-refresh">${icon('repeat', 16)}Оновити зараз</a>` : ''}</div>
     <p class="tg_status muted">Публічні канали без акаунта: сервер читає їхні веб-сторінки t.me/s/… ${status}</p>
     <form class="tg_add" data-form="tg-add">
       <input name="username" placeholder="@канал або посилання t.me/…" aria-label="Telegram-канал" autocapitalize="off" required>
@@ -495,24 +412,24 @@ function showTg(d) {
   box.innerHTML = String(tgBlock(d));
   clearTimeout(tgPoll);
   // поки сервер оновлює канали — підтягуємо стан кожні 3 с
-  if (d.running) tgPoll = setTimeout(() => get('/admin/telegram').then(showTg).catch(() => {}), 3000);
+  if (d.running) tgPoll = setTimeout(() => get('/device/telegram').then(showTg).catch(() => {}), 3000);
 }
 
 action('tg-entertainment', async (el) => {
-  const d = await busy(el, () => post('/admin/telegram/entertainment', {}));
+  const d = await busy(el, () => post('/device/telegram/entertainment', {}));
   showTg(d);
   emit('server_info_stale');
   toast(tr('Додано ') + pl(d.added, 'канал', 'канали', 'каналів'));
-  setTimeout(() => get('/admin/telegram').then(showTg).catch(() => {}), 8000);
+  setTimeout(() => get('/device/telegram').then(showTg).catch(() => {}), 8000);
 });
 
 formHandler('tg-add', async (f) => {
-  const d = await busy($('button', f), () => post('/admin/telegram', { username: f.username.value }));
+  const d = await busy($('button', f), () => post('/device/telegram', { username: f.username.value }));
   f.reset();
   showTg(d);
   emit('server_info_stale'); // з першим каналом у меню з’являються «Новини»
   toast(tr('Канал додано — перші пости з’являться за хвилину'));
-  setTimeout(() => get('/admin/telegram').then(showTg).catch(() => {}), 8000);
+  setTimeout(() => get('/device/telegram').then(showTg).catch(() => {}), 8000);
 });
 
 // галка «через мобільний інтернет» і вибір «повністю / лише текст»
@@ -523,16 +440,16 @@ document.addEventListener('change', async (e) => {
   const on = $('.tg_mobile_on', box).checked;
   const mode = !on ? 'off' : el.classList.contains('tg_q') ? el.value : 'full';
   try {
-    showTg(await patch('/admin/telegram', { mobile: mode }));
+    showTg(await patch('/device/telegram', { mobile: mode }));
     toast({ off: tr('Новини з Telegram — лише через Wi‑Fi'), full: tr('Через мобільний інтернет — повністю, з фото'), text: tr('Через мобільний інтернет — лише текст') }[mode]);
   } catch (err) {
     showError(err);
-    get('/admin/telegram').then(showTg).catch(() => {});
+    get('/device/telegram').then(showTg).catch(() => {});
   }
 });
 
 action('tg-refresh', async (el) => {
-  showTg(await busy(el, () => post('/admin/telegram/refresh')));
+  showTg(await busy(el, () => post('/device/telegram/refresh')));
 });
 
 action('tg-menu', (el) => {
@@ -542,13 +459,13 @@ action('tg-menu', (el) => {
     el.dataset.c ? { text: tr('Новини каналу'), icon: 'globe', href: `#/news?channel=${el.dataset.c}` } : null,
     { text: el.dataset.on ? tr('Призупинити') : tr('Відновити оновлення'), icon: el.dataset.on ? 'pause' : 'play',
       onClick: async () => {
-        showTg(await patch(`/admin/telegram/${u}`, { enabled: !el.dataset.on }));
+        showTg(await patch(`/device/telegram/${u}`, { enabled: !el.dataset.on }));
         emit('server_info_stale');
       } },
     'sep',
     { text: tr('Видалити канал'), icon: 'trash', danger: true, onClick: async () => {
       if (!(await confirmBox(tr`Прибрати @${u} разом з його дописами? Дописи, якими хтось поділився, залишаться.`, { ok: tr('Видалити') }))) return;
-      showTg(await del(`/admin/telegram/${u}`));
+      showTg(await del(`/device/telegram/${u}`));
       emit('server_info_stale');
     } },
   ]);

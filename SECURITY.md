@@ -11,7 +11,7 @@ Fixes go into the latest version, so please check that the problem still exists 
 Zdybanka is made for a home network. Each device keeps its own database, and there is no central server.
 
 - **Do not expose it to the internet as it is.** In the home network the web client and the API use plain HTTP. If you need access from outside, use a VPN, or a reverse proxy with HTTPS.
-- **The first account on a device is its owner** and can administer it. Create it right after the first start.
+- **One device has one account, its owner.** Nobody else can sign up on it after that. Create the account right after the first start, or set `REGISTRATION=closed` so that it can be created only on the device itself.
 - **The device itself must be trusted.** Whoever can read the data folder can read the messages stored in it, the device keys and the password of a connected NAS. Turn on disk encryption.
 - **Passwords** are stored as salted hashes. Sign-in attempts are limited.
 - **Exchange between devices** is encrypted, and every record is signed. Two people confirm the same six-digit code before their devices trust each other. The protocol is described in [docs/P2P.md](docs/P2P.md) (in Ukrainian).

@@ -1,10 +1,10 @@
-@title: disk_admin
-@context: Адміністратор (Олена) додає ще одну папку з відео з диска сервера: неправильний шлях не приймається, для адреси NAS з’являються логін і пароль, а NAS, якого немає в мережі, адмінка пояснює; додана папка з’являється у «Відео», а потім її прибирають.
+@title: disk_add
+@context: Олена додає ще одну папку з відео з диска сервера: неправильний шлях не приймається, для адреси NAS з’являються логін і пароль, а NAS, якого немає в мережі, адмінка пояснює; додана папка з’являється у «Відео», а потім її прибирають.
 @tags: regression
 @import: * from '../lib/env.hunt'
 
 STEP 1: Неправильний шлях
-    NAVIGATE to '{site}/#/admin'
+    NAVIGATE to '{site}/#/settings?tab=device'
     USE Auth.SignIn
     VERIFY that 'Відео, музика й фото з диска' is present
     FILL 'Назва папки' field with 'Відео з телефона'
@@ -31,7 +31,7 @@ STEP 4: Папка у «Відео»
     VERIFY that 'Сторіз' is present
 
 STEP 5: Прибрати папку
-    NAVIGATE to '{site}/#/admin'
+    NAVIGATE to '{site}/#/settings?tab=device'
     CLICK the 'Прибрати папку Відео з телефона' button
     CLICK the 'Прибрати' button
     VERIFY that 'Відео з телефона' is NOT present

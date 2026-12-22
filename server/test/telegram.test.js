@@ -79,7 +79,7 @@ fs.rmSync(netFile, { force: true });
 let srv;
 let tg;
 let q;
-let admin;
+let owner;
 let olena;
 before(async () => {
   srv = await startServer({ TELEGRAM: '1', TG_KEEP_DAYS: '7', HOST_NETWORK: netFile });
@@ -129,17 +129,17 @@ test('parseChannel на порожній чи чужій сторінці не �
 
 /* ---------- Службовий користувач ---------- */
 
-test('бот Telegram не заважає першому користувачу стати адміністратором', async () => {
+test('бот Telegram не заважає першому користувачу стати власником', async () => {
   tg.botUser();
   const info = await srv.anon.get('/server-info');
   assert.equal(info.body.has_users, false, 'бот не рахується');
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
-  assert.equal(admin.user.is_admin, true);
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
+  assert.equal(owner.user.is_owner, true);
   olena = await srv.register('olena', 'Олена', 'Коваль');
 });
 
 test('у свіжій базі каналів немає: людина додає їх сама', async () => {
-  assert.equal((await admin.get('/admin/telegram')).body.items.length, 0);
+  assert.equal((await owner.get('/device/telegram')).body.items.length, 0);
   assert.equal((await srv.anon.get('/server-info')).body.news, false, 'каналів немає — і пункту «Новини» немає');
   // канал додано: ще до першого імпорту пункт «Новини» видно, а сторінка каже, що канали вантажаться
   q.run("INSERT INTO tg_channels(username, added_at) VALUES ('freshnews', 0)");
@@ -155,17 +155,17 @@ test('у свіжій базі каналів немає: людина дода�
 let channelId;
 
 test('додати канал: невірна назва — 400, імпорт іде у фоні', async () => {
-  assert.equal((await admin.post('/admin/telegram', { username: 'x' })).status, 400);
-  const r = await admin.post('/admin/telegram', { username: 'https://t.me/s/TestNews' });
+  assert.equal((await owner.post('/device/telegram', { username: 'x' })).status, 400);
+  const r = await owner.post('/device/telegram', { username: 'https://t.me/s/TestNews' });
   assert.equal(r.status, 201);
-  assert.equal((await admin.post('/admin/telegram', { username: '@testnews' })).status, 409, 'регістр не важить');
+  assert.equal((await owner.post('/device/telegram', { username: '@testnews' })).status, 409, 'регістр не важить');
 });
 
 test('після імпорту: канал від імені бота, нові дописи, фото завантажено', async () => {
   pages.set('testnews', newsPage());
   // сторінку виставили після додавання — тож перший фоновий імпорт міг не вдатися; оновлюємо явно
   await tg.importChannel('TestNews');
-  const list = (await admin.get('/admin/telegram')).body.items;
+  const list = (await owner.get('/device/telegram')).body.items;
   const ch = list.find((c) => c.username === 'TestNews');
   assert.equal(ch.title, 'Тестові & новини');
   assert.equal(ch.last_error, '');
@@ -210,10 +210,10 @@ test('повторний імпорт не дублює дописи й підх
 test('неіснуючий канал: помилка записується, сервер живий', async () => {
   q.run("INSERT INTO tg_channels(username, added_at) VALUES ('no_such_channel', 0)");
   await assert.rejects(tg.importChannel('no_such_channel'), /не знайдено/);
-  const ch = (await admin.get('/admin/telegram')).body.items.find((c) => c.username === 'no_such_channel');
+  const ch = (await owner.get('/device/telegram')).body.items.find((c) => c.username === 'no_such_channel');
   assert.match(ch.last_error, /не знайдено або він не публічний/);
   assert.equal((await olena.get('/news')).body.loading, 0, 'канал з помилкою не «вантажиться» вічно');
-  assert.equal((await admin.del('/admin/telegram/no_such_channel')).status, 200);
+  assert.equal((await owner.del('/device/telegram/no_such_channel')).status, 200);
 });
 
 test('/news: список каналів, фільтр за каналом, підписка → новини й у стрічці', async () => {
@@ -256,12 +256,10 @@ test('новину можна коментувати, вподобати й по
   assert.equal((await olena.post(`/posts/${p.id}/repost`, {})).status, 201);
 });
 
-test('бот: увійти не можна, у пошуку людей і в адмінці його немає, написати чи додати в друзі — теж', async () => {
+test('бот: увійти не можна, у пошуку людей його немає, написати чи додати в друзі — теж', async () => {
   const botId = tg.botUser();
   assert.equal((await srv.anon.post('/auth/login', { login: 'telegram', password: 'anything' })).status, 401);
   assert.equal((await olena.get('/users?q=telegram')).body.count, 0);
-  assert.ok(!(await admin.get('/admin/users')).body.items.some((u) => u.id === botId));
-  assert.equal((await admin.get('/admin/stats')).body.users, 2);
   assert.ok(!(await olena.get('/home')).body.suggestions.some((u) => u.id === botId));
   assert.equal((await olena.post(`/friends/${botId}`)).status, 400);
   assert.equal((await olena.post(`/messages/${botId}`, { text: 'Привіт, боте' })).status, 400);
@@ -269,12 +267,12 @@ test('бот: увійти не можна, у пошуку людей і в а�
 });
 
 test('вимкнений канал не оновлюється', async () => {
-  assert.equal((await admin.patch('/admin/telegram/testnews', { enabled: false })).body.items[0].enabled, false);
+  assert.equal((await owner.patch('/device/telegram/testnews', { enabled: false })).body.items[0].enabled, false);
   const before = hits.length;
   await tg.runAll();
   assert.equal(hits.length, before, 'жодного запиту в Telegram');
-  await admin.patch('/admin/telegram/TestNews', { enabled: true });
-  assert.equal((await admin.patch('/admin/telegram/nope', { enabled: true })).status, 404);
+  await owner.patch('/device/telegram/TestNews', { enabled: true });
+  assert.equal((await owner.patch('/device/telegram/nope', { enabled: true })).status, 404);
 });
 
 test('«Підвантажити нові» в «Новинах»: свіжий пост одразу, а щойно перевірений канал Telegram не смикаємо', async () => {
@@ -362,37 +360,37 @@ test('щотижневе прибирання: старі новини зник�
 });
 
 test('прибрати канал: дописи зникають, а сам канал лишається, поки є поширений допис', async () => {
-  const r = await admin.del('/admin/telegram/TestNews');
+  const r = await owner.del('/device/telegram/TestNews');
   assert.equal(r.status, 200);
   assert.equal(r.body.items.length, 0);
   assert.ok(q.get('SELECT 1 FROM communities WHERE id = ?', channelId), 'поширений допис тримає канал');
   assert.equal((await olena.get('/news')).body.channels.length, 0);
-  assert.equal((await admin.del('/admin/telegram/TestNews')).status, 404);
+  assert.equal((await owner.del('/device/telegram/TestNews')).status, 404);
 });
 
 test('прибрати канал без поширених дописів — зникає разом з аватаром', async () => {
   pages.set('othernews', tgPage({ username: 'othernews', title: 'Інший', avatar: cdn('avatar2'), posts: [{ id: 5, date: nowSec() - 60, html: 'Текст' }] }));
   q.run("INSERT INTO tg_channels(username, added_at) VALUES ('othernews', 0)");
   await tg.importChannel('othernews');
-  const ch = (await admin.get('/admin/telegram')).body.items.find((c) => c.username === 'othernews');
+  const ch = (await owner.get('/device/telegram')).body.items.find((c) => c.username === 'othernews');
   const avatarDisk = srv.mediaPath(ch.avatar);
   assert.ok(fs.existsSync(avatarDisk));
-  await admin.del('/admin/telegram/othernews');
+  await owner.del('/device/telegram/othernews');
   assert.equal(q.get('SELECT 1 FROM communities WHERE id = ?', ch.community_id), undefined);
   assert.ok(await gone(avatarDisk));
 });
 
-test('оновити все з адмінки: стан «running», потім підсумок', async () => {
+test('оновити все: стан «running», потім підсумок', async () => {
   pages.set('third', tgPage({ username: 'third', title: 'Третій', posts: [{ id: 1, date: nowSec() - 60, html: 'Один' }] }));
   q.run("INSERT INTO tg_channels(username, added_at) VALUES ('third', 0)");
-  const r = await admin.post('/admin/telegram/refresh');
+  const r = await owner.post('/device/telegram/refresh');
   assert.equal(r.body.running, true);
   const done = await waitFor(async () => {
-    const s = (await admin.get('/admin/telegram')).body;
+    const s = (await owner.get('/device/telegram')).body;
     return !s.running && s.last_run && s;
   });
   assert.equal(done.last_added, 1);
-  assert.equal((await olena.post('/admin/telegram/refresh')).status, 403);
+  assert.equal((await olena.post('/device/telegram/refresh')).status, 403);
 });
 
 test('два одночасні оновлення каналу: одна спільнота, дописи не задвоюються', async () => {
@@ -402,13 +400,13 @@ test('два одночасні оновлення каналу: одна спі
   assert.equal(q.val("SELECT COUNT(*) FROM communities WHERE name = 'Двічі'"), 1);
   const cid = q.val("SELECT community_id FROM tg_channels WHERE username = 'twice'");
   assert.equal(q.val("SELECT COUNT(*) FROM posts WHERE ext_id = 'tg:twice/1' AND owner_id = ?", cid), 1, 'допис — у тій спільноті, яку показують «Новини»');
-  await admin.del('/admin/telegram/twice');
+  await owner.del('/device/telegram/twice');
 });
 
 test('телефон: через мобільний інтернет — лише з дозволу; «лише текст» — фото докачуються через Wi‑Fi', async () => {
-  assert.equal((await admin.get('/admin/telegram')).body.network, null, 'на ноутбуці мережу не знаємо — вантажимо все');
+  assert.equal((await owner.get('/device/telegram')).body.network, null, 'на ноутбуці мережу не знаємо — вантажимо все');
   fs.writeFileSync(netFile, 'mobile');
-  let s = (await admin.get('/admin/telegram')).body;
+  let s = (await owner.get('/device/telegram')).body;
   assert.equal(s.network, 'mobile');
   assert.equal(s.mobile, 'off', 'типово — лише Wi‑Fi');
 
@@ -419,22 +417,22 @@ test('телефон: через мобільний інтернет — лиш�
     { id: 3, date: t - 30, photo: cdn('photo_m3') }, // лише фото, без підпису
   ] }));
   const mark = hits.length;
-  assert.equal((await admin.post('/admin/telegram', { username: 'mobnews' })).status, 201);
-  s = (await admin.post('/admin/telegram/refresh')).body;
+  assert.equal((await owner.post('/device/telegram', { username: 'mobnews' })).status, 201);
+  s = (await owner.post('/device/telegram/refresh')).body;
   assert.equal(s.running, false);
   assert.equal(s.waiting, 'wifi');
   assert.deepEqual(hits.slice(mark), [], 'через мобільний інтернет без дозволу в Telegram не ходили');
 
-  assert.equal((await admin.patch('/admin/telegram', { mobile: 'всі' })).status, 400);
-  assert.equal((await olena.patch('/admin/telegram', { mobile: 'full' })).status, 403);
+  assert.equal((await owner.patch('/device/telegram', { mobile: 'всі' })).status, 400);
+  assert.equal((await olena.patch('/device/telegram', { mobile: 'full' })).status, 403);
   // «лише текст»: дописи є, але без фото й аватара; допис лише з фото — з поясненням, а не порожній
-  assert.equal((await admin.patch('/admin/telegram', { mobile: 'text' })).body.mobile, 'text');
+  assert.equal((await owner.patch('/device/telegram', { mobile: 'text' })).body.mobile, 'text');
   await waitFor(() => q.val("SELECT COUNT(*) FROM posts WHERE ext_id LIKE 'tg:mobnews/%'") === 3);
-  await waitFor(async () => !(await admin.get('/admin/telegram')).body.running);
+  await waitFor(async () => !(await owner.get('/device/telegram')).body.running);
   assert.equal(q.val("SELECT photo_id FROM posts WHERE ext_id = 'tg:mobnews/2'"), null);
   assert.match(q.val("SELECT text FROM posts WHERE ext_id = 'tg:mobnews/3'"), /Фото завантажиться через Wi.Fi/);
   assert.ok(!hits.slice(mark).some((h) => /photo_m|avatar_m/.test(h)), 'фото не завантажували');
-  s = (await admin.get('/admin/telegram')).body;
+  s = (await owner.get('/device/telegram')).body;
   assert.equal(s.waiting, 'photos');
   assert.equal(s.items.find((c) => c.username === 'mobnews').avatar, null);
 
@@ -443,10 +441,10 @@ test('телефон: через мобільний інтернет — лиш�
   fs.writeFileSync(netFile, 'wifi');
   tg.networkChanged();
   await waitFor(() => q.val("SELECT photo_id FROM posts WHERE ext_id = 'tg:mobnews/3'") && q.val("SELECT photo_id FROM posts WHERE ext_id = 'tg:mobnews/2'"));
-  await waitFor(async () => !(await admin.get('/admin/telegram')).body.running);
+  await waitFor(async () => !(await owner.get('/device/telegram')).body.running);
   assert.equal(q.val("SELECT text FROM posts WHERE ext_id = 'tg:mobnews/3'"), '', 'з фото пояснення прибрано');
   assert.equal(q.val("SELECT text FROM posts WHERE ext_id = 'tg:mobnews/2'"), 'З фото');
-  s = (await admin.get('/admin/telegram')).body;
+  s = (await owner.get('/device/telegram')).body;
   assert.equal(s.waiting, null);
   assert.ok(s.items.find((c) => c.username === 'mobnews').avatar);
   assert.equal(q.val("SELECT COUNT(*) FROM posts WHERE ext_id LIKE 'tg:mobnews/%'"), 4, 'дописи не задвоїлися');
@@ -466,9 +464,9 @@ test('телефон: через мобільний інтернет — лиш�
   // без мережі — нікуди не ходимо
   fs.writeFileSync(netFile, 'none');
   const mark2 = hits.length;
-  assert.equal((await admin.post('/admin/telegram/refresh')).body.waiting, 'wifi');
+  assert.equal((await owner.post('/device/telegram/refresh')).body.waiting, 'wifi');
   assert.deepEqual(hits.slice(mark2), []);
-  await admin.patch('/admin/telegram', { mobile: 'off' });
+  await owner.patch('/device/telegram', { mobile: 'off' });
   fs.rmSync(netFile, { force: true });
 });
 
@@ -480,12 +478,12 @@ test('свої пристрої: канал, який людина прибра�
   const cid = q.val("SELECT community_id FROM tg_channels WHERE username = 'shared_ch'");
   assert.equal((await olena.post(`/news/${cid}/subscribe`)).status, 200, 'Олена читає канал');
   // Олексій прибрав його на іншому своєму пристрої; тут канал лишився, бо його читає Олена
-  q.run("INSERT INTO p2p_tg(user_id, username, added, sub, t) VALUES (?, 'shared_ch', 0, 0, ?)", admin.user.id, Date.now());
-  const items = stateOf(admin.user.id).filter((it) => it.u.toLowerCase() === 'shared_ch');
+  q.run("INSERT INTO p2p_tg(user_id, username, added, sub, t) VALUES (?, 'shared_ch', 0, 0, ?)", owner.user.id, Date.now());
+  const items = stateOf(owner.user.id).filter((it) => it.u.toLowerCase() === 'shared_ch');
   assert.deepEqual(items.map((it) => it.added), [false], 'один стан на канал — «прибрано», а не «додано» й «прибрано» разом');
   assert.equal(stateOf(olena.user.id).find((it) => it.u === 'shared_ch').sub, true);
   q.run("DELETE FROM p2p_tg WHERE username = 'shared_ch'");
-  await admin.del('/admin/telegram/shared_ch');
+  await owner.del('/device/telegram/shared_ch');
 });
 
 test('«Новини» вперемішку: з тим самим seed порядок той самий від сторінки до сторінки, з іншим — інший', async () => {
@@ -638,24 +636,24 @@ test('«Видаляти прочитані»: лише власник; проч
   const photoDisk = srv.mediaPath(by('Перша').photo.url);
   assert.ok(fs.existsSync(photoDisk));
   assert.equal((await taras.post(`/posts/${by('Друга').id}/bookmark`)).status, 200);
-  assert.equal((await admin.post(`/posts/${by('Третя').id}/repost`, {})).status, 201);
+  assert.equal((await owner.post(`/posts/${by('Третя').id}/repost`, {})).status, 201);
   // дві свіжі новини — їх ще ніхто не читав
   pages.set('readnews', readPage([{ id: 7, date: nowSec() - 50, html: 'Сьома новина' }, { id: 8, date: nowSec() - 40, html: 'Восьма новина' }]));
   assert.equal(await tg.importChannel('ReadNews'), 2);
 
-  assert.equal((await olena.patch('/admin/telegram', { delete_read: true })).status, 403, 'лише власник пристрою');
-  assert.equal((await admin.patch('/admin/telegram', { delete_read: 'так' })).status, 400);
+  assert.equal((await olena.patch('/device/telegram', { delete_read: true })).status, 403, 'лише власник пристрою');
+  assert.equal((await owner.patch('/device/telegram', { delete_read: 'так' })).status, 400);
   assert.equal(await readTexts(olena).then((t) => t.length), 8, 'поки не ввімкнено — нічого не зникає');
 
   // увімкнули: те, що Олена вже прочитала, зникає одразу — для всіх; збережене Тарасом і поширене Олексієм лишається
-  const on = await admin.patch('/admin/telegram', { delete_read: true });
+  const on = await owner.patch('/device/telegram', { delete_read: true });
   assert.equal(on.status, 200);
   assert.equal(on.body.delete_read, true);
   assert.ok(on.body.removed >= 4, `стерто ${on.body.removed}`);
   assert.deepEqual(await readTexts(taras), ['Восьма новина', 'Сьома новина', 'Третя новина', 'Друга новина']);
   assert.ok(await gone(photoDisk), 'фото прочитаної новини прибрано з диска');
   assert.equal((await olena.get('/news')).body.delete_read, true);
-  assert.equal((await admin.get('/admin/telegram')).body.delete_read, true);
+  assert.equal((await owner.get('/device/telegram')).body.delete_read, true);
 
   // Тарас прогорнув «Сьому»: поки він гортає — вона ще є (можна повернутися й зберегти), зникає, коли «Новини» відкривають знову
   const seventh = (await taras.get('/news', { channel: readCh, limit: 50 })).body.items.find((p) => p.text === 'Сьома новина');
@@ -668,7 +666,7 @@ test('«Видаляти прочитані»: лише власник; проч
   assert.equal(await readTexts(olena).then((t) => t.length), 3);
 
   // вимкнули — прочитане лишається
-  const off = await admin.patch('/admin/telegram', { delete_read: false });
+  const off = await owner.patch('/device/telegram', { delete_read: false });
   assert.deepEqual([off.body.delete_read, off.body.removed], [false, 0]);
   const eighth = (await taras.get('/news', { channel: readCh })).body.items.find((p) => p.text === 'Восьма новина');
   await taras.post('/news/seen', { ids: [eighth.id] });
@@ -678,14 +676,14 @@ test('«Видаляти прочитані»: лише власник; проч
   q.run("UPDATE settings SET value = '1' WHERE key = 'news_delete_read'");
   assert.equal(tg.cleanupOld(), 1);
   assert.deepEqual(await readTexts(olena), ['Третя новина', 'Друга новина']);
-  await admin.patch('/admin/telegram', { delete_read: false });
+  await owner.patch('/device/telegram', { delete_read: false });
 });
 
 test('Очищення Telegram вимагає вибору каналу або всіх, зберігає закладки, поширення та позицію імпорту', async () => {
   pages.set('readnews', readPage([{ id: 9, date: nowSec() - 20, html: 'Девʼята новина' }]));
   assert.equal(await tg.importChannel('ReadNews'), 1);
-  const clear = (channel) => admin.post('/admin/telegram/clear', { channel });
-  assert.equal((await olena.post('/admin/telegram/clear', { channel: 0 })).status, 403);
+  const clear = (channel) => owner.post('/device/telegram/clear', { channel });
+  assert.equal((await olena.post('/device/telegram/clear', { channel: 0 })).status, 403);
   assert.equal((await clear()).status, 400);
   assert.equal((await clear('0')).status, 400);
   assert.equal((await clear(9999999)).status, 404);
@@ -703,14 +701,14 @@ test('Очищення Telegram вимагає вибору каналу або 
 });
 
 test('Розважальна добірка додається один раз, призупинені канали лишаються вимкненими', async () => {
-  const endpoint = '/admin/telegram/entertainment';
+  const endpoint = '/device/telegram/entertainment';
   assert.equal((await taras.post(endpoint, {})).status, 403);
-  const picks = (await admin.get('/admin/telegram')).body.entertainment;
+  const picks = (await owner.get('/device/telegram')).body.entertainment;
   const [first] = picks;
   q.run('INSERT INTO tg_channels(username, enabled, added_at) VALUES (?, 0, ?)', first.username.toUpperCase(), nowSec());
   for (const { username, title } of picks) pages.set(username.toLowerCase(), tgPage({ username, title, posts: [] }));
-  assert.equal((await admin.post(endpoint, {})).body.added, picks.length - 1);
-  assert.equal((await admin.post(endpoint, {})).body.added, 0);
+  assert.equal((await owner.post(endpoint, {})).body.added, picks.length - 1);
+  assert.equal((await owner.post(endpoint, {})).body.added, 0);
   assert.equal(q.val('SELECT enabled FROM tg_channels WHERE username = ?', first.username), 0);
   await Promise.all(picks.slice(1).map(({ username }) => tg.importChannel(username)));
 });

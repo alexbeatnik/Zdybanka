@@ -271,7 +271,7 @@ const MIGRATIONS = [
   );
   -- каналів спершу немає: людина додає їх сама в панелі адміністрування
   `,
-  // 7: медіатека з мережевого диска — папки з відео чи музикою, які адміністратор підключив у системі
+  // 7: медіатека з мережевого диска — папки з відео чи музикою, які власник пристрою підключив у системі
   `
   CREATE TABLE library_folders (
     id INTEGER PRIMARY KEY,
@@ -1008,6 +1008,13 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, episode_id)
   );
   CREATE INDEX IF NOT EXISTS podcast_progress_episode ON podcast_progress(episode_id);
+  `,
+  // 40. Один пристрій — одна людина: замість адміністраторів є власник пристрою, рівно один. Ним лишається найстарший
+  // адміністратор. Якщо на сервері вже було кілька облікових записів, вони далі входять, але нового не створити.
+  `
+  ALTER TABLE users RENAME COLUMN is_admin TO is_owner;
+  UPDATE users SET is_owner = (id IS (SELECT id FROM users WHERE is_bot = 0 AND is_remote = 0 ORDER BY is_owner DESC, id LIMIT 1));
+  DELETE FROM settings WHERE key = 'registration';
   `,
 ];
 

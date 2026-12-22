@@ -60,7 +60,7 @@ globalThis.fetch = async (url, opts) => {
   return realFetch(url, opts);
 };
 
-// тестові канали замість справжніх; e2e_extra адміністратор додає сам у тесті
+// тестові канали замість справжніх; e2e_extra Олена додає сама в тесті
 const { q } = await import('../server/src/db.js');
 const START = ['e2e_dvir', 'e2e_sport', 'e2e_read'];
 q.run(`DELETE FROM tg_channels WHERE username NOT IN (${START.map(() => '?').join(', ')})`, ...START);
@@ -78,6 +78,7 @@ if (process.env.NAS_DIR) {
   // Подкаст зі збереженим звуком: браузер проходить справжні маршрути без зовнішнього каталогу й RSS.
   const { UPLOAD_DIR } = await import('../server/src/config.js');
   const uid = q.val("SELECT id FROM users WHERE login = 'olena'");
+  q.run('DELETE FROM podcasts'); // e2e/desktop.mjs вмикає сервер удруге на тих самих даних
   const podcast = q.run('INSERT INTO podcasts(feed, title, checked_at) VALUES (?, ?, ?)', 'https://example.invalid/rss', 'Голоси Карпат', now()).id;
   q.run('INSERT INTO podcast_subs(user_id, podcast_id, created_at) VALUES (?, ?, ?)', uid, podcast, now());
   const sound = wav(2);

@@ -18,7 +18,7 @@ const emptyBig = (ic, title, text = '') => html`<div class="empty empty_big">${i
 export async function albumsPage(ctx) {
   const uid = Number(ctx.params.id);
   const self = uid === me().id;
-  // свої фото — альбоми й, якщо адміністратор підключив папки з фото, вкладка «Диск» (див. library.js)
+  // свої фото — альбоми й, якщо підключено папки з фото, вкладка «Диск» (див. library.js)
   const disk = self && ctx.query.tab === 'disk';
   const [data, folders, diskBody] = await Promise.all([
     disk ? { items: [], owner: me() } : get(`/users/${uid}/albums`),

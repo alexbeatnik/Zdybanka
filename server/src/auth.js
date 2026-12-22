@@ -74,9 +74,10 @@ export function requireAuth(req, res, next) {
   next();
 }
 
-export function requireAdmin(req, res, next) {
+/** Те, що стосується всього пристрою (папки з диска, канали новин, місце), змінює лише його власник. */
+export function requireOwner(req, res, next) {
   if (!req.user) return res.status(401).json({ error: tr('Потрібно увійти') });
-  if (!req.user.is_admin) return res.status(403).json({ error: tr('Лише для адміністратора') });
+  if (!req.user.is_owner) return res.status(403).json({ error: tr('Лише для власника пристрою') });
   next();
 }
 

@@ -107,7 +107,7 @@ p2pEvents.on('msg_changed', (list) => {
   }
 });
 
-p2pEvents.on('msg_read', ({ userId, peerId }) => emit(userId, 'messages_read', { peer_id: peerId, reader_id: peerId }));
+p2pEvents.on('msg_read', ({ userId, peerId, ids }) => emit(userId, 'messages_read', { peer_id: peerId, reader_id: peerId, ids }));
 
 /** Своє повідомлення, надіслане з іншого свого пристрою. */
 p2pEvents.on('msg_out', (id) => {
@@ -116,8 +116,8 @@ p2pEvents.on('msg_out', (id) => {
 });
 
 /** Вхідні прочитано на іншому своєму пристрої. */
-p2pEvents.on('msg_seen', ({ userId, peerId }) => {
-  emit(userId, 'messages_read', { peer_id: peerId, reader_id: userId });
+p2pEvents.on('msg_seen', ({ userId, peerId, ids }) => {
+  emit(userId, 'messages_read', { peer_id: peerId, reader_id: userId, ids });
   pushCounters(userId);
 });
 
@@ -157,14 +157,14 @@ r.get('/dialogs', (req, res) => {
   });
 });
 
-function markRead(me, peer) {
+function markRead(me, peer, through = Number.MAX_SAFE_INTEGER) {
   // другові з іншого вузла відповідаємо «прочитано» листом
   const remote = q.get('SELECT p2p_id FROM users WHERE id = ? AND is_remote = 1', peer);
-  const gids = remote ? q.all('SELECT gid FROM messages WHERE from_id = ? AND to_id = ? AND is_read = 0 AND gid IS NOT NULL', peer, me).map((m) => m.gid) : [];
-  const { changes } = q.run('UPDATE messages SET is_read = 1 WHERE from_id = ? AND to_id = ? AND is_read = 0', peer, me);
+  const gids = remote ? q.all('SELECT gid FROM messages WHERE from_id = ? AND to_id = ? AND is_read = 0 AND id <= ? AND gid IS NOT NULL', peer, me, through).map((m) => m.gid) : [];
+  const { changes } = q.run('UPDATE messages SET is_read = 1 WHERE from_id = ? AND to_id = ? AND is_read = 0 AND id <= ?', peer, me, through);
   if (changes) {
-    emit(peer, 'messages_read', { peer_id: me, reader_id: me });
-    emit(me, 'messages_read', { peer_id: peer, reader_id: me });
+    emit(peer, 'messages_read', { peer_id: me, reader_id: me, through });
+    emit(me, 'messages_read', { peer_id: peer, reader_id: me, through });
     pushCounters(me);
   }
   if (gids.length) {
@@ -398,7 +398,9 @@ r.post('/messages/:id/file', async (req, res) => {
 });
 
 r.post('/messages/:peer/read', (req, res) => {
-  res.json({ marked: markRead(req.user.id, int(req.params.peer)) });
+  const through = req.body?.through;
+  if (through !== undefined && (!Number.isSafeInteger(through) || through < 1)) fail(400, tr('Некоректна позиція'));
+  res.json({ marked: markRead(req.user.id, int(req.params.peer), through) });
 });
 
 /** Видалити повідомлення у себе (у співрозмовника воно лишається). */

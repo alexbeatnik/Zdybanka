@@ -62,17 +62,11 @@ export function briefMap(list) {
 export const THEMES = ['auto', 'light', 'dark'];
 export const ACCENTS = ['teal', 'violet', 'coral', 'blue', 'rose'];
 
-/** Власник пристрою — хто зареєструвався на ньому першим (найстарший адміністратор серед своїх людей). */
-export function deviceOwnerId() {
-  return q.val('SELECT id FROM users WHERE is_admin = 1 AND is_bot = 0 AND is_remote = 0 ORDER BY id LIMIT 1');
-}
-
 export function selfUser(u) {
   return {
     ...brief(u),
     login: u.login,
-    is_admin: !!u.is_admin,
-    is_owner: !!u.is_admin && u.id === deviceOwnerId(),
+    is_owner: !!u.is_owner,
     theme: THEMES.includes(u.theme) ? u.theme : 'auto',
     accent: ACCENTS.includes(u.accent) ? u.accent : 'teal',
     status: u.status,
@@ -297,7 +291,7 @@ function serComment(c, users, viewer, ownerIds) {
     author: users.get(c.author_id) || brief(null),
     text: c.text,
     created_at: c.created_at,
-    can_delete: c.author_id === viewer.id || ownerIds.includes(viewer.id) || !!viewer.is_admin,
+    can_delete: c.author_id === viewer.id || ownerIds.includes(viewer.id) || !!viewer.is_owner,
   };
 }
 
@@ -465,7 +459,7 @@ export function hydratePosts(rows, viewer, { commentsLimit = 3 } = {}) {
       comments_count: commentsCount.get(p.id) || 0,
       reposts: p.reposts_count,
       comments: nested ? [] : (commentsBy.get(p.id) || []).map((c) => serComment(c, users, viewer, mods)),
-      can_delete: mods.includes(viewer.id) || !!viewer.is_admin,
+      can_delete: mods.includes(viewer.id) || !!viewer.is_owner,
     };
   };
   return rows.map((p) => ser(p, false));

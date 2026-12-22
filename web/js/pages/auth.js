@@ -69,16 +69,15 @@ action('show-password', (button) => {
   button.innerHTML = String(icon(visible ? 'eye-off' : 'eye', 18));
 });
 
-export function showAuth(tab = 'login') {
+/** Один пристрій — одна людина: на порожньому створюють профіль, на решті лише входять. */
+export function showAuth() {
   const info = window.SERVER_INFO || {};
   const name = window.SITE_NAME || tr('Здибанка');
-  const open = info.registration_open !== false;
   const first = info.has_users === false;
+  const open = first && info.registration_open !== false;
   // новий пристрій можна приєднати до свого профілю з іншого пристрою поруч (P2P, «Поруч» → «Це я»)
-  const join = first && open && !!info.p2p;
-  if (first && open) tab = 'register';
-  if (!open) tab = 'login';
-  setTitle(tab === 'login' ? tr('Вхід') : tr('Реєстрація'));
+  const join = open && !!info.p2p;
+  setTitle(open ? tr('Реєстрація') : tr('Вхід'));
   document.body.className = 'auth_mode';
   applyTheme();
   const date = new Date();
@@ -87,26 +86,10 @@ export function showAuth(tab = 'login') {
     <main class="auth">
       ${authBrand(name)}
       <section class="auth_panel">
-        ${open && !first ? html`<div class="tabs" role="tablist" aria-label="Доступ до мережі">
-          <button type="button" role="tab" id="tab-login" aria-controls="pane-login" tabindex="${tab === 'login' ? 0 : -1}" class="tab${tab === 'login' ? ' active' : ''}" data-act="auth-tab" data-tab="login" aria-selected="${String(tab === 'login')}">Вхід</button>
-          <button type="button" role="tab" id="tab-register" aria-controls="pane-register" tabindex="${tab === 'register' ? 0 : -1}" class="tab${tab === 'register' ? ' active' : ''}" data-act="auth-tab" data-tab="register" aria-selected="${String(tab === 'register')}">Реєстрація</button>
-        </div>` : ''}
-
-        <div class="auth_pane" id="pane-login" role="tabpanel" aria-label="Вхід" data-pane="login"${tab === 'login' ? '' : ' hidden'}>
-          <h1>З поверненням</h1>
-          <div class="auth_sub">Увійдіть, щоб побачити, що нового в друзів.</div>
-          <form class="auth_form" data-form="login" autocomplete="on">
-            <label><span>Логін</span><input name="login" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
-            ${passwordField()}
-            <button type="submit" class="btn">Увійти ${icon('chevron-right', 16)}</button>
-          </form>
-          ${open ? '' : html`<div class="auth_sub" style="margin-top:18px">${first ? tr('Цей пристрій ще не налаштовано: перший обліковий запис створюють на ньому самому, у застосунку «Здибанка».') : tr('Реєстрацію закрито. Попросіть власника цього пристрою створити вам обліковий запис.')}</div>`}
-        </div>
-
-        ${open ? html`<div class="auth_pane" id="pane-register" role="tabpanel" aria-label="Реєстрація" data-pane="register"${tab === 'register' ? '' : ' hidden'}>
+        ${open ? html`<div class="auth_pane">
           <h1 class="only_new">Створіть профіль</h1>
           <h1 class="only_join">Приєднайте цей пристрій</h1>
-          ${first ? html`<p class="auth_first">Ви першими налаштовуєте цей пристрій. Ваш обліковий запис стане його власником.</p>` : ''}
+          <p class="auth_first">Це буде ваш пристрій: обліковий запис на ньому один.</p>
           ${join ? html`<button type="button" class="auth_join only_new" data-act="auth-join">
             ${icon('link', 21)}<span><small>Уже маєте профіль?</small>Приєднати цей пристрій</span>${icon('chevron-right', 18)}
           </button>
@@ -122,53 +105,34 @@ export function showAuth(tab = 'login') {
             </div>
             <div class="auth_row2 only_new">
               <label><span>Стать</span><select name="sex" required><option value="">Оберіть</option><option value="1">жіноча</option><option value="2">чоловіча</option></select></label>
-              <label><span>Дата народження</span><input name="birthday" type="date" max="${today}"></label>
+              <label><span>Дата народження (необов’язково)</span><input name="birthday" type="date" max="${today}"></label>
             </div>
             <label><span>Придумайте логін</span><input name="login" minlength="3" maxlength="64" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Від 3 символів"></label>
             ${passwordField(true)}
             <button type="submit" class="btn">Зареєструватися</button>
           </form>
           ${join ? html`<div class="auth_join_back only_join"><a role="button" tabindex="0" data-act="auth-join" data-off="1">Створити новий профіль</a></div>` : ''}
-        </div>` : ''}
+        </div>` : html`<div class="auth_pane">
+          <h1>З поверненням</h1>
+          <div class="auth_sub">Увійдіть, щоб побачити, що нового в друзів.</div>
+          <form class="auth_form" data-form="login" autocomplete="on">
+            <label><span>Логін</span><input name="login" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+            ${passwordField()}
+            <button type="submit" class="btn">Увійти ${icon('chevron-right', 16)}</button>
+          </form>
+          <div class="auth_sub" style="margin-top:18px">${first ? tr('Цей пристрій ще не налаштовано: обліковий запис створюють на ньому самому, у застосунку «Здибанка».') : tr('Обліковий запис на пристрої один. Щоб мати свій, установіть «Здибанку» на власний пристрій.')}</div>
+        </div>`}
         ${serverLine()}
         ${langLine()}
       </section>
     </main>`);
-  if (!matchMedia('(pointer: coarse)').matches) $(`[data-pane="${tab}"] input`)?.focus();
+  if (!matchMedia('(pointer: coarse)').matches) $('.auth_pane input')?.focus();
 }
-
-action('auth-tab', (el) => {
-  const tab = el.dataset.tab;
-  for (const t of $$('[data-act="auth-tab"]')) {
-    t.classList.toggle('active', t === el);
-    t.setAttribute('aria-selected', String(t === el));
-    t.tabIndex = t === el ? 0 : -1;
-  }
-  for (const p of $$('.auth_pane')) {
-    p.hidden = p.dataset.pane !== tab;
-    if (p.hidden) $('[data-act="show-password"][aria-pressed="true"]', p)?.click();
-  }
-  setTitle(tab === 'login' ? tr('Вхід') : tr('Реєстрація'));
-  el.focus();
-});
-
-document.addEventListener('keydown', (e) => {
-  if (!e.target.matches('[data-act="auth-tab"]')) return;
-  const tabs = $$('[data-act="auth-tab"]');
-  let target;
-  if (e.key === 'Home') target = tabs[0];
-  if (e.key === 'End') target = tabs.at(-1);
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') target = tabs.find((t) => t !== e.target);
-  if (target) {
-    e.preventDefault();
-    target.click();
-  }
-});
 
 // «Приєднати цей пристрій»: лише логін і пароль для входу тут, профіль прийде з іншого пристрою
 action('auth-join', (el) => {
   const on = !el.dataset.off;
-  const pane = $('[data-pane="register"]');
+  const pane = $('.auth_pane');
   pane.classList.toggle('joining', on);
   for (const i of $$('.only_new input, .only_new select', pane)) i.disabled = on; // вимкнені поля не перевіряються
   $('[type=submit]', pane).textContent = on ? tr('Далі') : tr('Зареєструватися');

@@ -82,16 +82,16 @@ export async function shareChannel({ name, username }) {
 
 action('channel-share', (el) => shareChannel({ name: el.dataset.name, username: el.dataset.username }));
 
-/** «Відкрити» в картці: канал у «Новинах»; якщо його тут немає — адміністратор може додати, решта — у Telegram. */
+/** «Відкрити» в картці: канал у «Новинах»; якщо його тут немає — власник пристрою може додати, решта — у Telegram. */
 action('channel-open', async (el) => {
   const { name, username } = el.dataset;
   const { channels = [] } = await busy(el, () => get('/news', { limit: 1 }));
   const ch = channels.find((c) => c.username.toLowerCase() === username.toLowerCase());
   if (ch) return go(`/news?channel=${ch.id}`);
-  if (me().is_admin) {
+  if (me().is_owner) {
     if (!(await confirmBox(tr`Каналу «${name}» ще немає в «Новинах» на цьому пристрої. Додати його?`, { title: tr('Telegram-канал'), ok: tr('Додати') }))) return;
     try {
-      await post('/admin/telegram', { username });
+      await post('/device/telegram', { username });
       toast(tr('Канал додано — його новини з’являться за хвилину'));
     } catch (e) {
       if (e.status !== 409) throw e; // уже в списку, просто ще вантажиться

@@ -4,10 +4,10 @@ import { startServer, form, file, gone } from './helpers.js';
 import { png } from './fixtures.js';
 import path from 'node:path';
 
-let server, admin, owner, guest, deliverReminders, q;
+let server, outsider, owner, guest, deliverReminders, q;
 before(async () => {
   server = await startServer({ P2P: '0' });
-  admin = await server.register('ira', 'Ірина');
+  outsider = await server.register('ira', 'Ірина');
   owner = await server.register('taras', 'Тарас');
   guest = await server.register('olena', 'Олена');
   await owner.post('/friends/' + guest.user.id);
@@ -29,8 +29,8 @@ const notices = async (user, type) => (await user.get('/notifications')).body.it
 test('доступ тільки після згоди, приховані дані та спільні покупки', async () => {
   const p = await create();
   assert.equal((await server.anon.get(p)).status, 401);
-  assert.equal((await admin.get(p)).status, 404);
-  assert.equal((await owner.post(p + '/invite', { members: [guest.user.id, admin.user.id] })).status, 403);
+  assert.equal((await outsider.get(p)).status, 404);
+  assert.equal((await owner.post(p + '/invite', { members: [guest.user.id, outsider.user.id] })).status, 403);
   assert.deepEqual((await guest.get('/families')).body.items, []);
   const list = await add(owner, p, 'list', 'Покупки');
   await invite(p);
@@ -39,7 +39,7 @@ test('доступ тільки після згоди, приховані дан
   assert.equal((await guest.post(p + '/entries', { kind: 'link', title: 'Щось' })).status, 404);
   assert.equal((await guest.post(p + '/join')).status, 200);
   assert.equal((await notices(guest, 'family_invite')).length, 0);
-  assert.equal((await guest.post(p + '/invite', { members: [admin.user.id] })).status, 403);
+  assert.equal((await guest.post(p + '/invite', { members: [outsider.user.id] })).status, 403);
   const item = await add(guest, p, 'item', 'Яблука', { parent_id: list });
   await owner.patch(p + '/entries/' + item, { done: true });
   assert.equal((await guest.get(p)).body.entries.find((e) => e.id === item).done, 1);
@@ -70,7 +70,7 @@ test('нагадування за розкладом, повторний зап�
   const notice = (await notices(guest, 'family_reminder'))[0];
   assert.equal(notice.object_id, id);
   assert.equal('/families/' + notice.family_id, p);
-  assert.equal((await notices(admin, 'family_reminder')).length, 0);
+  assert.equal((await notices(outsider, 'family_reminder')).length, 0);
   assert.equal((await guest.patch(target, { starts: starts + 900 })).status, 403);
   await owner.patch(target, { starts: starts + 900 });
   assert.equal((await notices(guest, 'family_reminder')).length, 0);
@@ -98,12 +98,12 @@ test('сімейні фото закриті навіть за прямим по
   const rel = q.val('SELECT file FROM family_entries WHERE id = ?', id);
   assert.equal((await fetch(server.base + '/media/' + rel)).status, 404);
   assert.equal((await server.anon.get(photo)).status, 401);
-  assert.equal((await admin.get(photo)).status, 404);
+  assert.equal((await outsider.get(photo)).status, 404);
   const image = await fetch(server.base + '/api' + photo, { headers: { Authorization: 'Bearer ' + owner.token } });
   assert.match(image.headers.get('cache-control'), /no-store/);
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
   assert.deepEqual((await owner.get(url)).body.items, [{ id, author_id: guest.user.id }]);
-  assert.equal((await admin.get('/users/' + guest.user.id + '/photos')).body.count, 0);
+  assert.equal((await outsider.get('/users/' + guest.user.id + '/photos')).body.count, 0);
   await owner.del(p + '/members/' + guest.user.id);
   assert.equal((await guest.get(photo)).status, 404);
   await owner.del(p);

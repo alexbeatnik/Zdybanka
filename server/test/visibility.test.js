@@ -88,11 +88,11 @@ test('сповіщення про відео без назви й без зав�
   assert.deepEqual(item.object, { text: 'Untitled', image: null });
 });
 
-test('статистика адміністратора не падає, коли файл зникає під час підрахунку', async (t) => {
+test('статистика пристрою не падає, коли файл зникає під час підрахунку', async (t) => {
   const uploads = path.join(srv.dataDir, 'uploads');
   fs.symlinkSync(path.join(uploads, 'нема-такого'), path.join(uploads, 'зник'));
   t.after(() => fs.rmSync(path.join(uploads, 'зник')));
-  const r = await olena.get('/admin/stats');
+  const r = await olena.get('/device/stats');
   assert.equal(r.status, 200);
   assert.ok(r.body.files > 0);
 });

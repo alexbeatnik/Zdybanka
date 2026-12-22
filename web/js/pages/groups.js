@@ -143,7 +143,11 @@ action('group-decline', (el) => leave(Number(el.dataset.id)));
 export async function groupPage(ctx) {
   const id = Number(ctx.params.id);
   const api = endpoint(id);
-  const [initial, dialogs] = await Promise.all([get(api), get('/dialogs')]);
+  let changed = false;
+  const stopWatching = on('group_changed', (event) => {
+    if (event.id === id) changed = true;
+  });
+  const [initial, dialogs] = await Promise.all([get(api), get('/dialogs')]).finally(stopWatching);
   if (!ctx.alive()) return;
   let g = initial;
   const active = g.state === 'active';
@@ -224,6 +228,7 @@ export async function groupPage(ctx) {
     else refresh();
   }));
   ctx.onLeave(on('hello', refresh));
+  if (changed) refresh();
   if (!active) return;
   $('.group_info', ctx.el).onclick = () => showMembers(g);
   renderLines(g);

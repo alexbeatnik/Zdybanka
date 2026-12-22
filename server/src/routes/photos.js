@@ -25,7 +25,7 @@ function loadPhoto(id, viewer) {
   if (!p || (viewer && !canSeeMedia(viewer.id, 'photo', p))) fail(404, tr('Фотографію не знайдено'));
   return p;
 }
-const canEdit = (ownerId, user) => ownerId === user.id || !!user.is_admin;
+const canEdit = (ownerId, user) => ownerId === user.id || !!user.is_owner;
 
 const serAlbum = (a) => ({
   id: a.id, owner_id: a.owner_id, title: stored(a.title), description: a.description, kind: a.kind,

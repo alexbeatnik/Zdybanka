@@ -61,7 +61,7 @@ function hiddenUser(u, me, mutual) {
   const info = {};
   for (const f of PROFILE_FIELDS) info[f] = f === 'first_name' || f === 'last_name' || f === 'sex' ? u[f] : '';
   return {
-    ...brief(u), ...info, status: '', is_admin: false, created_at: u.created_at, last_seen: u.last_seen, online: isOnline(u),
+    ...brief(u), ...info, status: '', created_at: u.created_at, last_seen: u.last_seen, online: isOnline(u),
     friend_status: friendStatus(me.id, u.id), hidden: true,
     counters: { friends: 0, online_friends: 0, mutual: mutual.length, photos: 0, albums: 0, videos: 0, audios: 0, posts: 0 },
     friends: [], friends_online: [], mutual_friends: mutual.slice(0, 6), cover: null, photos: [], albums: [], videos: [], audios: [],
@@ -103,7 +103,6 @@ r.get('/users/:id', (req, res) => {
     ...brief(u),
     ...info,
     status: u.status,
-    is_admin: !!u.is_admin,
     created_at: u.created_at,
     last_seen: u.last_seen,
     online: isOnline(u),

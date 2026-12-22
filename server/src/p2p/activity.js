@@ -67,5 +67,5 @@ export function activity(user, peers) {
     ORDER BY p.received_at DESC, p.id DESC LIMIT 5`, user.id, user.id, user.id, user.id, user.id)
     .map((p) => ({ ...p, own: !!p.own }));
   return { near, syncing: peers.some((p) => p.syncing), waiting, files, total: rows[0]?.total || 0, recent,
-    paused: mediaPaused(), can_pause: !!user.is_admin };
+    paused: mediaPaused(), can_pause: !!user.is_owner };
 }

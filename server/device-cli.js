@@ -1,10 +1,10 @@
-// Обслуговування з командного рядка (коли забули пароль адміністратора тощо).
-//   npm run admin -- help
+// Обслуговування пристрою з командного рядка (коли забули пароль тощо).
+//   npm run device -- help
 import crypto from 'node:crypto';
-import { q, getSetting, setSetting } from './src/db.js';
+import { q } from './src/db.js';
 import { hashPassword } from './src/auth.js';
 import { config } from './src/config.js';
-import { deleteUserCompletely } from './src/routes/admin.js';
+import { deleteUserCompletely } from './src/routes/device.js';
 import { mediaCaps, compressNow, queuedRows, markFailed, videosToRecompress, recompressDone } from './src/media.js';
 
 const [cmd = 'help', ...args] = process.argv.slice(2);
@@ -34,27 +34,25 @@ const date = (t) => (t ? new Date(t * 1000).toLocaleString('uk-UA') : '—');
 
 const commands = {
   help() {
-    console.log(`Здибанка — адміністрування (дані: ${config.dataDir})
+    console.log(`Здибанка — обслуговування пристрою (дані: ${config.dataDir})
 
-  npm run admin -- users                          список користувачів
-  npm run admin -- password <логін> [пароль]      змінити пароль (без пароля — згенерувати)
-  npm run admin -- admin <логін>                  надати права адміністратора
-  npm run admin -- unadmin <логін>                забрати права адміністратора
-  npm run admin -- create <логін> <ім’я> [прізвище] [пароль] [--admin]
-                                                  створити користувача
-  npm run admin -- delete <логін> --yes           видалити користувача з усіма даними
-  npm run admin -- registration [open|closed]     показати / змінити режим реєстрації
-  npm run admin -- logout <логін>                 завершити всі сеанси користувача
-  npm run admin -- compress                       стиснути вже завантажені відео й аудіо, а після зменшення
+  npm run device -- users                         хто має тут обліковий запис
+  npm run device -- password <логін> [пароль]     змінити пароль (без пароля — згенерувати)
+  npm run device -- create <логін> <ім’я> [прізвище] [пароль]
+                                                  створити обліковий запис на порожньому пристрої
+  npm run device -- delete <логін> --yes          видалити зайвий обліковий запис з усіма даними
+                                                  (на старих серверах їх могло бути кілька)
+  npm run device -- logout <логін>                завершити всі сеанси
+  npm run device -- compress                      стиснути вже завантажені відео й аудіо, а після зменшення
                                                   VIDEO_RES — перестиснути старі відео (потрібен ffmpeg;
                                                   краще запускати, коли сервер зупинено)`);
   },
 
   users() {
-    const rows = q.all('SELECT id, login, first_name, last_name, is_admin, created_at, last_seen FROM users WHERE is_bot = 0 AND is_remote = 0 ORDER BY id');
-    if (!rows.length) return console.log('Користувачів ще немає.');
+    const rows = q.all('SELECT id, login, first_name, last_name, is_owner, created_at, last_seen FROM users WHERE is_bot = 0 AND is_remote = 0 ORDER BY id');
+    if (!rows.length) return console.log('Облікового запису ще немає.');
     for (const u of rows) {
-      console.log(`${String(u.id).padStart(4)}  ${u.login.padEnd(20)} ${`${u.first_name} ${u.last_name}`.trim().padEnd(28)} ${u.is_admin ? 'адмін ' : '      '} остання активність: ${date(u.last_seen)}`);
+      console.log(`${String(u.id).padStart(4)}  ${u.login.padEnd(20)} ${`${u.first_name} ${u.last_name}`.trim().padEnd(28)} ${u.is_owner ? 'власник ' : '        '} остання активність: ${date(u.last_seen)}`);
     }
   },
 
@@ -66,46 +64,23 @@ const commands = {
     console.log(`Пароль для «${u.login}» змінено, усі сеанси завершено.${generated ? `\nНовий пароль: ${pw}` : ''}`);
   },
 
-  admin([login]) {
-    const u = userByLogin(login);
-    q.run('UPDATE users SET is_admin = 1 WHERE id = ?', u.id);
-    console.log(`«${u.login}» тепер адміністратор.`);
-  },
-
-  unadmin([login]) {
-    const u = userByLogin(login);
-    if (q.val('SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id != ?', u.id) === 0) die('це останній адміністратор');
-    q.run('UPDATE users SET is_admin = 0 WHERE id = ?', u.id);
-    console.log(`«${u.login}» більше не адміністратор.`);
-  },
-
-  create(argv) {
-    const makeAdmin = argv.includes('--admin');
-    const [login, first, last = '', given] = argv.filter((a) => a !== '--admin');
-    if (!login || !first) die('використання: create <логін> <ім’я> [прізвище] [пароль] [--admin]');
+  create([login, first, last = '', given]) {
+    if (!login || !first) die('використання: create <логін> <ім’я> [прізвище] [пароль]');
+    const taken = q.val('SELECT login FROM users WHERE is_bot = 0 AND is_remote = 0');
+    if (taken) die(`на цьому пристрої вже є обліковий запис «${taken}». Один пристрій — одна людина`);
     if (!/^[\p{L}\p{N}_.\-@]{3,64}$/u.test(login)) die('логін: від 3 символів, лише літери, цифри та _ . - @');
     if (q.get('SELECT 1 FROM users WHERE login = ?', login)) die('такий логін уже зайнятий');
     const { pw, generated } = newPassword(given);
-    const first_user = q.val('SELECT COUNT(*) FROM users WHERE is_bot = 0 AND is_remote = 0') === 0;
-    const { id } = q.run('INSERT INTO users(login, password_hash, first_name, last_name, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      login, hashPassword(pw), first, last, makeAdmin || first_user ? 1 : 0, now());
-    console.log(`Створено користувача #${id} «${login}»${makeAdmin || first_user ? ' (адміністратор)' : ''}.${generated ? `\nПароль: ${pw}` : ''}`);
+    q.run('INSERT INTO users(login, password_hash, first_name, last_name, is_owner, created_at) VALUES (?, ?, ?, ?, 1, ?)', login, hashPassword(pw), first, last, now());
+    console.log(`Створено обліковий запис «${login}».${generated ? `\nПароль: ${pw}` : ''}`);
   },
 
   delete(argv) {
     const u = userByLogin(argv.find((a) => !a.startsWith('--')));
     if (!argv.includes('--yes')) die(`це назавжди видалить «${u.login}» з усіма записами, фото, відео й повідомленнями. Додайте --yes, щоб підтвердити.`);
-    if (u.is_admin && q.val('SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id != ?', u.id) === 0) die('це останній адміністратор');
+    if (u.is_owner) die('це власник пристрою. Щоб почати з нуля, зупиніть сервер і видаліть теку з даними');
     deleteUserCompletely(u.id);
     console.log(`Користувача «${u.login}» видалено.`);
-  },
-
-  registration([mode]) {
-    if (mode) {
-      if (!['open', 'closed'].includes(mode)) die('режим: open або closed');
-      setSetting('registration', mode);
-    }
-    console.log(`Реєстрація: ${getSetting('registration', config.registration) === 'open' ? 'відкрита' : 'закрита'}`);
   },
 
   async compress() {

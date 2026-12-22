@@ -271,7 +271,7 @@ test('прибирання: видалили людину — зникають �
   await taras.put(`/podcasts/episodes/${e.episode}/saved`, {});
   await waitFor(async () => (await taras.get('/podcasts/saved')).body.items[0]?.save === 'saved');
   const file = path.join(srv.dataDir, 'uploads', q.val('SELECT file FROM podcast_episodes WHERE id = ?', e.episode));
-  assert.equal((await olena.del(`/admin/users/${taras.user.id}`)).status, 200);
+  (await import('../src/routes/device.js')).deleteUserCompletely(taras.user.id);
   assert.ok(await gone(file));
   q.run('UPDATE podcasts SET checked_at = 1');
   sweepPodcasts();

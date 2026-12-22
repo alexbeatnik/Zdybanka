@@ -102,7 +102,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * «Додати папку з телефона» в адмініструванні (window.ZdybankaFolders.pick('audio' | 'video' | 'photo')). Відповідь —
+     * «Додати папку з телефона» в налаштуваннях (window.ZdybankaFolders.pick('audio' | 'video' | 'photo')). Відповідь —
      * window.zdFolderPicked({ kind, path, error }): error — cancel, denied (немає дозволу), unsupported (не та папка).
      */
     private final class Folders {

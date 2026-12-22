@@ -1,5 +1,5 @@
 // Перестиснення старих відео, коли VIDEO_RES зменшили: сервер робить це сам після перезапуску,
-// а `npm run admin -- compress` — коли сервер зупинено. Сервер і утиліта — окремими процесами, як у житті.
+// а `npm run device -- compress` — коли сервер зупинено. Сервер і утиліта — окремими процесами, як у житті.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { client, form, file, waitFor } from './helpers.js';
+import { client, form, file, waitFor, addAccount } from './helpers.js';
 import { video, dims, hasFfmpeg } from './fixtures.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -68,6 +68,12 @@ async function register(base, login) {
   return Object.assign(client(base, r.body.token), { user: r.body.user, token: r.body.token });
 }
 
+async function signIn(base, login) {
+  const r = await client(base).post('/auth/login', { login, password: 'secret123' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return Object.assign(client(base, r.body.token), { user: r.body.user, token: r.body.token });
+}
+
 /** Той самий користувач на перезапущеному сервері (сеанс зберігся в базі, порт інший). */
 const on = (s, who) => Object.assign(client(s.base, who.token), { user: who.user, token: who.token });
 
@@ -117,11 +123,12 @@ test('сервер сам перестискає старі відео післ�
   await s3.stop();
 });
 
-test('npm run admin -- compress перестискає старі відео з чату, коли сервер зупинено', { skip }, async () => {
+test('npm run device -- compress перестискає старі відео з чату, коли сервер зупинено', { skip }, async () => {
   const dir = dataDir();
   const s1 = await startProcess(dir, { VIDEO_RES: '720' });
   const olena = await register(s1.base, 'olena');
-  const taras = await register(s1.base, 'taras');
+  addAccount(dir, 'taras', 'taras');
+  const taras = await signIn(s1.base, 'taras');
   const m = (await olena.post(`/messages/${taras.user.id}`, form({ video: file('Привіт.mp4', await big(), 'video/mp4') }))).body;
   const url = await waitFor(async () => {
     const items = (await taras.get(`/messages/${olena.user.id}`)).body.items;
@@ -131,7 +138,7 @@ test('npm run admin -- compress перестискає старі відео з 
   assert.equal(dims(onDisk(dir, url)), '1280x720');
   await s1.stop();
 
-  const r = spawnSync(NODE[0], [...NODE.slice(1), 'server/admin-cli.js', 'compress'], {
+  const r = spawnSync(NODE[0], [...NODE.slice(1), 'server/device-cli.js', 'compress'], {
     cwd: ROOT, env: { ...process.env, DATA_DIR: dir, TELEGRAM: '0' }, encoding: 'utf8',
   });
   assert.equal(r.status, 0, r.stderr);

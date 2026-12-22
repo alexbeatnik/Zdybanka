@@ -11,7 +11,7 @@ import { video, wav, dims, hasFfmpeg } from './fixtures.js';
 const skip = hasFfmpeg ? false : 'ffmpeg не встановлено';
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nas;
 let films;
@@ -20,7 +20,7 @@ let tmp;
 
 before(async () => {
   srv = await startServer();
-  admin = await srv.register('oleksii', 'Олексій');
+  owner = await srv.register('oleksii', 'Олексій');
   olena = await srv.register('olena', 'Олена');
   nas = fs.mkdtempSync(path.join(os.tmpdir(), 'zdybanka-nas-'));
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zdybanka-dl-'));
@@ -34,8 +34,8 @@ before(async () => {
     put('Музика/Пісня.flac', await video('p.flac', ['-vn', '-c:a', 'flac']));
   }
   put('Музика/Запис.wav', wav(1));
-  films = (await admin.post('/admin/library', { name: 'Фільми', path: path.join(nas, 'Фільми'), kind: 'video' })).body;
-  music = (await admin.post('/admin/library', { name: 'Музика', path: path.join(nas, 'Музика'), kind: 'audio' })).body;
+  films = (await owner.post('/device/library', { name: 'Фільми', path: path.join(nas, 'Фільми'), kind: 'video' })).body;
+  music = (await owner.post('/device/library', { name: 'Музика', path: path.join(nas, 'Музика'), kind: 'audio' })).body;
 });
 
 after(async () => {
@@ -112,10 +112,10 @@ test('оригінал: MP4 — як є; MKV з H.264 лише перепако�
 test('відео з розділу «Відео»: 480p — копія; оригінал — файл як є', { skip }, async () => {
   const data = await video('v.mp4', ['-vf', 'scale=1280:720', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac']);
   const v = (await olena.post('/videos', form({ video: file('Свято.mp4', data, 'video/mp4') }))).body;
-  const p = await prepare(admin, { video: v.id, quality: '480' });
+  const p = await prepare(owner, { video: v.id, quality: '480' });
   assert.equal(p.status, 'ready', JSON.stringify(p));
   assert.equal(dims(await download(p.url, 'v480.mp4')), '854x480');
-  const orig = await prepare(admin, { video: v.id, quality: 'orig' });
+  const orig = await prepare(owner, { video: v.id, quality: 'orig' });
   assert.equal(orig.url, v.url);
 });
 

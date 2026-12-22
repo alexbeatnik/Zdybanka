@@ -81,7 +81,7 @@ npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The server also prints the addresses for other devices on the network. The first account you create becomes the owner of the device.
+Open `http://localhost:3000`. The server also prints the addresses for other devices on the network. One device has one account: whoever signs up first owns the device, and after that it offers only sign-in. Everyone else runs Zdybanka on their own device.
 
 To look around with sample people and posts, run this first. It creates the users olena, taras, maria and andriy with the password `demo1234`:
 
@@ -126,7 +126,7 @@ All environment variables are optional. These are the main ones, and the full li
 | `PORT` | `3000` | server port |
 | `HOST` | `0.0.0.0` | network interface; `127.0.0.1` means this computer only |
 | `DATA_DIR` | `./data` | where the database and uploads are stored |
-| `REGISTRATION` | `open` | `closed`: only an administrator can add people |
+| `REGISTRATION` | `open` | `closed`: the account can be created only on the device itself, not from another one on the network |
 | `WEB_LANG` | — | `en` or `uk`: the language of pages for people who have not chosen one |
 | `VIDEO_RES` | `360` | uploaded videos are compressed to this height |
 | `MEDIA_COMPRESS` | `1` | `0` turns off video and audio compression |
@@ -139,10 +139,10 @@ All environment variables are optional. These are the main ones, and the full li
 | `DEVICE_NAME` | computer name | how friends see this device |
 | `UPDATE_CHECK` | `1` | `0` turns off the check for a new version |
 
-People, disk folders and news channels are managed in **Settings → Administration**. There are console commands too:
+Disk folders and news channels are managed in **Settings → This device**. There are console commands too, for example to set a new password:
 
 ```bash
-npm run admin -- help
+npm run device -- help
 ```
 
 ## Backup

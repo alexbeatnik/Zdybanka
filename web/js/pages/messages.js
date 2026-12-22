@@ -317,17 +317,27 @@ const renderAll = (msgs, peer) => html`${msgs.map((m, i) => msgRow(m, peer, msgs
 
 export async function chatPage(ctx) {
   const peerId = Number(ctx.params.id);
-  const [data, dialogs] = await Promise.all([get(`/messages/${peerId}`, { limit: 50 }), get('/dialogs')]);
-  const peer = data.peer;
-  setTitle(peer.name);
-  let msgs = data.items;
-  // Список міг надійти до того, як запит історії позначив вхідні прочитаними.
-  const active = dialogs.items.find((d) => d.peer.id === peer.id);
-  if (active && active.last_message.id <= msgs.at(-1)?.id) active.unread = 0;
+  // За час завантаження історії або пошуку цитати можуть надійти нові повідомлення.
+  const arriving = [];
+  const stopBuffering = on('message_new', ({ message }) => {
+    if (message.peer_id === peerId) arriving.push(message);
+  });
+  ctx.onLeave(stopBuffering);
   const target = Number(ctx.query.message);
-  const result = target && !msgs.some((m) => m.id === target)
-    ? await get(`/messages/${peerId}`, { before_id: target + 1, limit: 1, mark_read: 0 }) : null;
+  let data, dialogs, result;
+  try {
+    [data, dialogs] = await Promise.all([get(`/messages/${peerId}`, { limit: 50, mark_read: 0 }), get('/dialogs')]);
+    if (ctx.alive() && target && !data.items.some((m) => m.id === target)) {
+      result = await get(`/messages/${peerId}`, { before_id: target + 1, limit: 1, mark_read: 0 });
+    }
+  } finally {
+    stopBuffering();
+  }
   if (!ctx.alive()) return;
+  const peer = data.peer;
+  let msgs = data.items;
+  let initialUnread = dialogs.items.find((d) => d.peer.id === peer.id)?.unread;
+  setTitle(peer.name);
   let hasMore = data.has_more;
 
   ctx.render(html`
@@ -593,7 +603,27 @@ export async function chatPage(ctx) {
     };
   };
 
-  const markRead = debounce(() => post(`/messages/${peer.id}/read`).catch(() => {}), 300);
+  function showRead(out, through, ids) {
+    // На різних вузлах порядок доставки відрізняється. Квитанція стосується конкретних повідомлень.
+    const exact = ids && new Set(ids);
+    if (!out && !exact) initialUnread = 0;
+    for (const m of msgs) {
+      if (m.out !== out || m.is_read || m.id > through || (exact && !exact.has(m.id))) continue;
+      m.is_read = true;
+      $(`[data-mid="${m.id}"]`, rows)?.classList.remove('unread');
+    }
+  }
+  const markRead = debounce(async () => {
+    if (!ctx.alive() || document.visibilityState !== 'visible' || !msgs.length) return;
+    const through = msgs.at(-1).id;
+    try {
+      await post(`/messages/${peer.id}/read`, { through });
+      if (ctx.alive()) showRead(false, through);
+    } catch {} // повторимо після відновлення зв’язку
+  }, 300);
+
+  for (const message of arriving) append(message);
+  arriving.length = 0;
 
   ctx.onLeave(on('message_new', ({ message }) => {
     if (message.peer_id !== peer.id) return;
@@ -608,11 +638,13 @@ export async function chatPage(ctx) {
     if (pin?.id === message.id) pin = message;
     const i = msgs.findIndex((x) => x.id === message.id);
     if (i < 0) return;
-    message = { ...message, reactions: msgs[i].reactions };
+    message = { ...message, reactions: msgs[i].reactions, is_read: message.is_read || msgs[i].is_read };
     msgs[i] = message;
     const old = $(`[data-mid="${message.id}"]`, rows);
-    const playing = old && $('video', old);
-    if (!old || (playing && !playing.paused)) return;
+    if (!old) return;
+    old.classList.toggle('unread', !message.is_read);
+    const playing = $('video', old);
+    if (playing && !playing.paused) return;
     const tpl = document.createElement('template');
     tpl.innerHTML = String(msgRow(message, peer, msgs[i - 1], msgs[i + 1]));
     const fresh = tpl.content.querySelector('.im_msg');
@@ -653,6 +685,7 @@ export async function chatPage(ctx) {
       if (!same(now, m)) update(now);
     }
     const missed = items.filter((m) => !msgs.some((x) => x.id === m.id));
+    if (items.some((m) => !m.out && !m.is_read)) markRead();
     if (!missed.length) return;
     const end = msgs.at(-1)?.id || 0;
     if (first > end && latest.has_more) {
@@ -667,14 +700,10 @@ export async function chatPage(ctx) {
       redraw();
       restick();
     }
-    if (document.visibilityState === 'visible' && missed.some((m) => !m.out)) markRead();
   };
   ctx.onLeave(on('hello', () => catchUp().catch(() => {})));
-  ctx.onLeave(on('messages_read', ({ peer_id: pid, reader_id: reader }) => {
-    if (pid !== peer.id && reader !== peer.id) return;
-    for (const m of msgs) if (m.out === (reader === peer.id)) m.is_read = true; // інакше перемальоване знову стало б непрочитаним
-    if (reader === peer.id) for (const el of $$('.im_msg.out.unread', rows)) el.classList.remove('unread');
-    else for (const el of $$('.im_msg.in.unread', rows)) el.classList.remove('unread');
+  ctx.onLeave(on('messages_read', ({ peer_id: pid, reader_id: reader, through = Infinity, ids }) => {
+    if (pid === peer.id) showRead(reader === peer.id, through, ids);
   }));
   let typingTimer;
   ctx.onLeave(on('typing', ({ from_id: from }) => {
@@ -685,18 +714,11 @@ export async function chatPage(ctx) {
     typingTimer = setTimeout(() => el.classList.remove('on'), 5000);
   }));
   const onVisible = () => {
-    if (document.visibilityState === 'visible' && $('.im_msg.in.unread', rows)) markRead();
+    if (document.visibilityState === 'visible' && (initialUnread || $('.im_msg.in.unread', rows))) markRead();
   };
   document.addEventListener('visibilitychange', onVisible);
   ctx.onLeave(() => document.removeEventListener('visibilitychange', onVisible));
-  // Вхідні вже прочитані сервером при відкритті — через мить знімаємо підсвітку
-  const initialUnread = msgs.filter((m) => !m.out && !m.is_read);
-  setTimeout(() => {
-    for (const m of initialUnread) {
-      m.is_read = true;
-      $(`[data-mid="${m.id}"]`, rows)?.classList.remove('unread');
-    }
-  }, 1500);
+  onVisible();
 
   $('.im_more_wrap', ctx.el).addEventListener('click', async (e) => {
     const a = e.target.closest('.im_more');

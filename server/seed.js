@@ -178,7 +178,7 @@ function main() {
     const pw = hashPassword('demo1234');
     PEOPLE.forEach((p, i) => {
       const id = q.run(
-        `INSERT INTO users(login, password_hash, first_name, last_name, sex, city, hometown, birthday, status, interests, music, movies, books, activities, games, is_admin, created_at, last_seen)
+        `INSERT INTO users(login, password_hash, first_name, last_name, sex, city, hometown, birthday, status, interests, music, movies, books, activities, games, is_owner, created_at, last_seen)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         p.login, pw, p.first, p.last, p.sex, p.city, p.hometown, p.birthday, p.status, p.interests || '', p.music || '', p.movies || '', p.books || '', p.activities || '', p.games || '',
         existing ? 0 : i === 0 ? 1 : 0, ago(60 * 24 * 30), ago(i * 37 + 3),

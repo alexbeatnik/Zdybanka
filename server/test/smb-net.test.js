@@ -11,7 +11,7 @@ const big = crypto.randomBytes(8 * 1024 * 1024);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nas;
 let proxy;
@@ -21,7 +21,7 @@ let fileUrl;
 before(async () => {
   srv = await startServer();
   if (noSamba) return;
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
   nas = await makeSamba({
     files: { 'Video/Фільм.mp4': big, 'Video/Серіали/Серія 1.mp4': 'x' },
@@ -29,7 +29,7 @@ before(async () => {
     pass: PASS,
   });
   proxy = await faultProxy(nas.port);
-  const r = await admin.post('/admin/library', { name: 'Фільми', path: `smb://127.0.0.1:${proxy.port}/Video`, kind: 'video', user: USER, password: PASS });
+  const r = await owner.post('/device/library', { name: 'Фільми', path: `smb://127.0.0.1:${proxy.port}/Video`, kind: 'video', user: USER, password: PASS });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   films = r.body;
   const { signedUrl } = await import('../src/library.js');

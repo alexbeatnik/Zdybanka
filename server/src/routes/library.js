@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { q, tx } from '../db.js';
-import { requireAuth, requireAdmin } from '../auth.js';
+import { requireAuth, requireOwner } from '../auth.js';
 import { str, fail, now } from '../util.js';
 import {
   folderList, getFolder, checkDir, checkFolder, suggestDirs, browse, playVideo, readyVideo, thumbFor, photoJpeg, playableAudio, originalFile, openNasFile,
@@ -27,11 +27,11 @@ const r = Router();
 
 const pub = (f) => ({ id: f.id, name: f.name, kind: f.kind });
 /**
- * Для адмінки: і шлях, і чи папка читається; для NAS — ще й логін (пароль нікому не віддається) і login: true,
- * якщо справа в ньому (пароль на NAS змінили) — тоді адмінка пропонує вписати новий. system: true — диск мережевий,
- * але під’єднує його система (Finder): адмінка пропонує підключати його напряму.
+ * Для вкладки «Цей пристрій»: і шлях, і чи папка читається; для NAS — ще й логін (пароль нікому не віддається) і login: true,
+ * якщо справа в ньому (пароль на NAS змінили) — тоді вкладка пропонує вписати новий. system: true — диск мережевий,
+ * але під’єднує його система (Finder): вкладка пропонує підключати його напряму.
  */
-const adminItem = async (f, counts = musicState().counts) => {
+const ownerItem = async (f, counts = musicState().counts) => {
   const nas = isSmb(f.path) ? await smbCheckFull(f) : null;
   return {
     ...pub(f),
@@ -86,8 +86,8 @@ r.get('/library/:id/browse', requireAuth, async (req, res) => {
   try {
     data = await browse(folder, req.query.path);
   } catch (e) {
-    // мережевий диск під’єднує система, і зараз його немає — адміністратор може тут-таки підключити його напряму
-    if (req.user.is_admin && e.status === 503 && (await systemDisk(folder.path))) e.extra = { ...e.extra, system: true };
+    // мережевий диск під’єднує система, і зараз його немає — власник може тут-таки підключити його напряму
+    if (req.user.is_owner && e.status === 503 && (await systemDisk(folder.path))) e.extra = { ...e.extra, system: true };
     throw e;
   }
   if (folder.kind === 'video') {
@@ -150,10 +150,10 @@ r.post('/library/:id/to-videos', requireAuth, async (req, res) => {
   res.status(created ? 201 : 200).json(serVideo(video));
 });
 
-r.get('/admin/library', requireAdmin, async (req, res) => {
+r.get('/device/library', requireOwner, async (req, res) => {
   const music = musicState();
   res.json({
-    items: await Promise.all(folderList().map((f) => adminItem(f, music.counts))),
+    items: await Promise.all(folderList().map((f) => ownerItem(f, music.counts))),
     music: { tracks: music.tracks, scan: music.scan },
     suggest: suggestDirs(),
     cache_bytes: cacheSize(),
@@ -162,7 +162,7 @@ r.get('/admin/library', requireAdmin, async (req, res) => {
 });
 
 /** { path, kind, name?, user?, password? }: шлях на диску сервера або адреса на NAS (smb://nas.local/Video) з логіном і паролем. */
-r.post('/admin/library', requireAdmin, async (req, res) => {
+r.post('/device/library', requireOwner, async (req, res) => {
   const b = req.body || {};
   const raw = str(b.path, 1000);
   const kind = b.kind;
@@ -176,7 +176,7 @@ r.post('/admin/library', requireAdmin, async (req, res) => {
     user = str(b.user, 200) || nas.user;
     pass = String(b.password ?? '').slice(0, 200);
     const { problem, login } = await smbCheckFull({ path: dir, smb_user: user, smb_pass: pass });
-    // login: true — адмінка попросить логін і пароль саме цього NAS («Знайти диски в мережі»)
+    // login: true — вкладка попросить логін і пароль саме цього NAS («Знайти диски в мережі»)
     if (problem) fail(400, problem, login ? { login: true } : null);
   } else {
     const clean = raw.replace(/(.)[/\\]+$/, '$1');
@@ -188,14 +188,14 @@ r.post('/admin/library', requireAdmin, async (req, res) => {
   if (q.get('SELECT 1 FROM library_folders WHERE path = ? AND kind = ?', dir, kind)) fail(409, tr('Цю папку вже додано'));
   const { id } = q.run('INSERT INTO library_folders(name, path, kind, smb_user, smb_pass, created_at) VALUES (?, ?, ?, ?, ?, ?)', name, dir, kind, user, pass, now());
   if (kind === 'audio') rescanMusic(); // треки з’являться в загальному списку за кілька секунд
-  res.status(201).json(await adminItem(getFolder(id)));
+  res.status(201).json(await ownerItem(getFolder(id)));
 });
 
 /**
  * { user, password } — новий логін і пароль папки на NAS (пароль на NAS змінили). Папка та сама: історія перегляду
  * й додане з неї в «Мої» лишаються — на відміну від «прибрати й додати знову».
  */
-r.patch('/admin/library/:id', requireAdmin, async (req, res) => {
+r.patch('/device/library/:id', requireOwner, async (req, res) => {
   const f = getFolder(req.params.id);
   if (!isSmb(f.path)) fail(400, tr('Логін і пароль бувають лише в папки на NAS'));
   const b = req.body || {};
@@ -205,17 +205,17 @@ r.patch('/admin/library/:id', requireAdmin, async (req, res) => {
   if (problem) fail(400, problem, login ? { login: true } : null);
   q.run('UPDATE library_folders SET smb_user = ?, smb_pass = ? WHERE id = ?', user, pass, f.id);
   if (f.kind === 'audio') rescanMusic();
-  res.json(await adminItem(getFolder(f.id)));
+  res.json(await ownerItem(getFolder(f.id)));
 });
 
 /** Диски в домашній мережі (NAS, спільні папки Windows і Mac) — щоб не вписувати адресу вручну. Кілька секунд. */
 let finding = null;
-// два адміністратори чи подвійне натискання — один перебір мережі на всіх
+// дві вкладки чи подвійне натискання — один перебір мережі на всіх
 const search = () => {
   finding ||= findNas().finally(() => { finding = null; });
   return finding;
 };
-r.get('/admin/library/nas', requireAdmin, async (req, res) => {
+r.get('/device/library/nas', requireOwner, async (req, res) => {
   res.json(await search());
 });
 
@@ -223,14 +223,14 @@ r.get('/admin/library/nas', requireAdmin, async (req, res) => {
  * Папка на мережевому диску, який під’єднує система: { disk, user, folders: [назви], found: [{ name, url }] } —
  * які ще папки на ньому є (перейдуть разом) і де цей диск у мережі.
  */
-r.get('/admin/library/:id/direct', requireAdmin, async (req, res) => {
+r.get('/device/library/:id/direct', requireOwner, async (req, res) => {
   const disk = await systemDisk(getFolder(req.params.id).path);
   if (!disk) fail(400, tr('Ця папка не на мережевому диску'));
   res.json({ disk: disk.name, user: disk.user, folders: foldersOn(disk).map((f) => f.name), found: await findDisk(disk, search) });
 });
 
 /** { address, user?, password? } — далі Здибанка підключається до цього диска сама: { moved: [назви], left: [{ name, error }] }. */
-r.post('/admin/library/:id/direct', requireAdmin, async (req, res) => {
+r.post('/device/library/:id/direct', requireOwner, async (req, res) => {
   const { moved, left } = await goDirect(getFolder(req.params.id), req.body || {});
   if (moved.some((f) => f.kind === 'audio')) {
     forgetMusicFolder(); // список одразу з новими шляхами, а не після обходу
@@ -240,7 +240,7 @@ r.post('/admin/library/:id/direct', requireAdmin, async (req, res) => {
 });
 
 /** { address, user?, password? } — спільні папки на диску: { shares: [{ name, comment, url }] } або { login }, якщо він хоче логін. */
-r.post('/admin/library/nas/shares', requireAdmin, async (req, res) => {
+r.post('/device/library/nas/shares', requireOwner, async (req, res) => {
   const b = req.body || {};
   const nas = parseSmb(`smb://${str(b.address, 300).replace(/^smb:\/\//i, '')}`);
   const root = nas.share ? nas.url.slice(0, nas.url.indexOf('/', 'smb://'.length)) : nas.url;
@@ -255,7 +255,7 @@ r.post('/admin/library/nas/shares', requireAdmin, async (req, res) => {
  * або { login }, якщо справа в логіні.
  */
 const MAX_DIRS = 500;
-r.post('/admin/library/nas/dirs', requireAdmin, async (req, res) => {
+r.post('/device/library/nas/dirs', requireOwner, async (req, res) => {
   const b = req.body || {};
   const nas = parseSmb(str(b.url, 2000));
   if (!nas.share) fail(400, tr('Оберіть спільну папку на NAS'));
@@ -274,7 +274,7 @@ r.post('/admin/library/nas/dirs', requireAdmin, async (req, res) => {
   });
 });
 
-r.delete('/admin/library/:id', requireAdmin, (req, res) => {
+r.delete('/device/library/:id', requireOwner, (req, res) => {
   const f = getFolder(req.params.id);
   // звідки взято пісні й відео в «Моїх» — забуваємо (самі вони лишаються): номер папки може дістатися новій,
   // і «Додати» з неї віддало б копію файлу зі старої папки з тим самим шляхом
@@ -289,7 +289,7 @@ r.delete('/admin/library/:id', requireAdmin, (req, res) => {
 });
 
 /** Перечитати папки з музикою зараз (нові пісні й так з’являються самі — раз на 6 годин). */
-r.post('/admin/library/rescan', requireAdmin, (req, res) => {
+r.post('/device/library/rescan', requireOwner, (req, res) => {
   rescanMusic();
   res.json(musicState().scan);
 });

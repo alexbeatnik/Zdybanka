@@ -218,7 +218,7 @@ apiRoutes.get('/p2p/activity', (req, res) => {
 });
 
 apiRoutes.patch('/p2p/activity', (req, res) => {
-  if (!req.user.is_admin) fail(403, tr('Чергою медіатеки керує адміністратор'));
+  if (!req.user.is_owner) fail(403, tr('Чергою медіатеки керує власник пристрою'));
   if (typeof req.body?.paused !== 'boolean') fail(400, tr('Вкажіть, чи призупинити завантаження'));
   pauseMedia(req.body.paused);
   if (!req.body.paused) fetchSoon();
@@ -257,7 +257,7 @@ apiRoutes.get('/p2p/nearby', (req, res) => {
   res.json({
     node: nodeId(), device: config.deviceName, discovery: config.p2pDiscovery, addresses: myAddresses(), peers: peersList, manual: manualList(),
     devices: devicesOf(me), links, link: outgoing(me), can_link: canLink,
-    space: { ...spaceInfo(), can_edit: !!req.user.is_admin },
+    space: { ...spaceInfo(), can_edit: !!req.user.is_owner },
   });
 });
 
@@ -266,16 +266,15 @@ apiRoutes.get('/p2p/devices', (req, res) => {
 });
 
 apiRoutes.get('/p2p/space', (req, res) => {
-  res.json({ ...spaceInfo(), can_edit: !!req.user.is_admin });
+  res.json({ ...spaceInfo(), can_edit: !!req.user.is_owner });
 });
 
 /**
  * Місце під відео й музику з інших пристроїв: limit_mb — межа в МБ (0 — без межі); auto — чи завантажувати відео й музику
- * друзів самому, без прохання. Своє в кожного пристрою. Змінює власник пристрою (хто зареєструвався першим, is_admin);
- * на своєму ноутбуці чи телефоні це сама людина.
+ * друзів самому, без прохання. Своє в кожного пристрою. Змінює власник пристрою.
  */
 apiRoutes.patch('/p2p/space', (req, res) => {
-  if (!req.user.is_admin) fail(403, tr('Місце на цьому пристрої змінює його власник'));
+  if (!req.user.is_owner) fail(403, tr('Місце на цьому пристрої змінює його власник'));
   const body = req.body || {};
   if (!('limit_mb' in body) && !('auto' in body)) fail(400, tr('Немає що змінити: limit_mb чи auto'));
   if ('auto' in body && typeof body.auto !== 'boolean') fail(400, tr('auto — так чи ні'));

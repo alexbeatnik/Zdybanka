@@ -12,7 +12,7 @@ import { video, wav, dims, hasFfmpeg, png, still, withOrientation } from './fixt
 const noFfmpeg = hasFfmpeg ? false : 'ffmpeg не встановлено';
 
 let srv;
-let admin;
+let owner;
 let olena;
 let nas;
 const put = (rel, data) => {
@@ -21,7 +21,7 @@ const put = (rel, data) => {
 };
 before(async () => {
   srv = await startServer();
-  admin = await srv.register('oleksii', 'Олексій', 'Поляков');
+  owner = await srv.register('oleksii', 'Олексій', 'Поляков');
   olena = await srv.register('olena', 'Олена', 'Коваль');
 
   // «мережевий диск»: фільми, мультики й музика, а також те, що показувати не можна
@@ -47,17 +47,17 @@ after(async () => {
   fs.rmSync(nas, { recursive: true, force: true });
 });
 
-const addFolder = (name, rel, kind) => admin.post('/admin/library', { name, path: path.join(nas, rel), kind });
+const addFolder = (name, rel, kind) => owner.post('/device/library', { name, path: path.join(nas, rel), kind });
 const fetchUrl = (url, opts) => fetch(srv.base + url, opts);
 
 let films;
 let music;
 
-test('адміністратор додає папки; шлях перевіряється; звичайній людині адмінка недоступна', async () => {
-  assert.equal((await olena.post('/admin/library', { name: 'X', path: nas, kind: 'video' })).status, 403);
-  assert.equal((await olena.get('/admin/library')).status, 403);
+test('власник додає папки; шлях перевіряється; звичайній людині налаштування пристрою недоступна', async () => {
+  assert.equal((await olena.post('/device/library', { name: 'X', path: nas, kind: 'video' })).status, 403);
+  assert.equal((await olena.get('/device/library')).status, 403);
 
-  assert.match((await admin.post('/admin/library', { name: 'X', path: 'Відео', kind: 'video' })).body.error, /повний шлях/);
+  assert.match((await owner.post('/device/library', { name: 'X', path: 'Відео', kind: 'video' })).body.error, /повний шлях/);
   assert.match((await addFolder('X', 'Немає такої', 'video')).body.error, /не знайдено/);
   assert.match((await addFolder('X', 'секрет.mp4', 'video')).body.error, /файл, а не папка/);
   assert.equal((await addFolder('X', 'Відео', 'books')).status, 400);
@@ -70,7 +70,7 @@ test('адміністратор додає папки; шлях перевір�
   music = (await addFolder('', 'Музика', 'audio')).body;
   assert.equal(music.name, 'Музика', 'без назви — назва папки');
 
-  const list = await admin.get('/admin/library');
+  const list = await owner.get('/device/library');
   assert.deepEqual(list.body.items.map((f) => [f.name, f.kind, f.error]), [['Фільми', 'video', ''], ['Музика', 'audio', '']]);
 });
 
@@ -225,7 +225,7 @@ test('вбудований плеєр: файл як є з будь-якого �
     assert.equal(mp4.mode, 'stream');
     assert.match(mp4.direct, /^\/library\/file\//);
   } finally {
-    await admin.del(`/admin/library/${shows.id}`);
+    await owner.del(`/device/library/${shows.id}`);
   }
 });
 
@@ -258,7 +258,7 @@ test('«Додати до моїх відео»: своя копія в 360p, д
   const mine = (await olena.get('/videos', { user_id: olena.user.id })).body.items;
   assert.deepEqual(mine.map((v) => [v.id, v.status]), [[r.body.id, 'importing']]);
   assert.deepEqual((await olena.post(`/library/${films.id}/play`, { path: 'Старе.avi' })).body.mine, { id: r.body.id, status: 'importing' });
-  assert.equal((await admin.post(`/library/${films.id}/play`, { path: 'Старе.avi' })).body.mine, null, 'в інших — своє');
+  assert.equal((await owner.post(`/library/${films.id}/play`, { path: 'Старе.avi' })).body.mine, null, 'в інших — своє');
   // вдруге — те саме відео
   const again = await add('Старе.avi');
   assert.equal(again.status, 200);
@@ -332,8 +332,8 @@ test('історія перегляду: місце у файлі, перегл�
   assert.equal(w.done, false);
   // сторінка фільму знає місце; в іншої людини — своя історія
   assert.equal((await olena.post(`/library/${films.id}/play`, { path: b1 })).body.watch.position, 40);
-  assert.equal((await admin.post(`/library/${films.id}/play`, { path: b1 })).body.watch, null);
-  assert.deepEqual((await admin.get('/library/continue')).body.items, []);
+  assert.equal((await owner.post(`/library/${films.id}/play`, { path: b1 })).body.watch, null);
+  assert.deepEqual((await owner.get('/library/continue')).body.items, []);
   const seen = async () => Object.fromEntries((await olena.get(`/library/${films.id}/browse`, { path: 'Мультики' })).body.files.map((f) => [f.name, f.watch && [f.watch.position, f.watch.done]]));
   assert.deepEqual(await seen(), { 'Ведмедик 1.mp4': [40, false], 'Ведмедик 2.mp4': null, 'Ведмедик 10.mp4': null });
   const first = (await olena.get('/library/continue')).body.items[0];
@@ -397,7 +397,7 @@ test('«Продовжити дивитися» в папці: серія, на 
     assert.deepEqual(await go('Детектив'), [file(1, 1), 40, null], 'видно й з папки вище');
     assert.deepEqual(await go(''), [file(1, 1), 40, null]);
     assert.equal(await go('Детектив/Сезон 2'), null, 'в іншій папці продовжувати нічого');
-    assert.equal(await go('Детектив', admin), null, 'історія своя в кожної людини');
+    assert.equal(await go('Детектив', owner), null, 'історія своя в кожної людини');
 
     await watch(file(1, 1), 98, file(1, 2));
     assert.deepEqual(await go('Детектив/Сезон 1'), [file(1, 2), 0, 'Серія 1']);
@@ -465,11 +465,11 @@ test('«Додати до моєї музики»: пісня з диска ст
   assert.equal(again.status, 200, 'двічі не додається');
   assert.equal(again.body.id, r.body.id);
   // інший отримує той самий трек, а не ще одну копію
-  assert.deepEqual(await browseMine(admin), [false, false], 'в інших — своє');
-  const other = await add(admin, song);
+  assert.deepEqual(await browseMine(owner), [false, false], 'в інших — своє');
+  const other = await add(owner, song);
   assert.equal(other.status, 200);
   assert.equal(other.body.id, r.body.id);
-  assert.ok((await admin.get('/audio')).body.items.some((a) => a.id === r.body.id));
+  assert.ok((await owner.get('/audio')).body.items.some((a) => a.id === r.body.id));
   // прибрала зі своєї музики — можна додати знову, той самий трек
   await olena.del(`/audio/${r.body.id}/add`);
   assert.deepEqual(await browseMine(olena), [false, false]);
@@ -497,7 +497,7 @@ test('папку прибрали й підключили іншу з тим с�
   const verOf = async (id) => (await olena.get(`/library/${id}/browse`)).body.files.find((f) => f.path === 'intro.wav').ver;
   const v1 = await verOf(first.id);
   assert.match(v1, /^\d+:\d+:\d+$/);
-  assert.equal((await admin.del(`/admin/library/${first.id}`)).status, 200);
+  assert.equal((await owner.del(`/device/library/${first.id}`)).status, 200);
   const second = (await addFolder('Друга', 'Інше/Друга', 'audio')).body;
   assert.equal(second.id, first.id, 'номер прибраної папки дістався новій — саме цей випадок');
   assert.notEqual(await verOf(second.id), v1, 'у файлу з нової папки — інша версія: стара збережена копія йому не годиться');
@@ -507,7 +507,7 @@ test('папку прибрали й підключили іншу з тим с�
   const size = (a) => fs.statSync(srv.mediaPath(a.url)).size;
   assert.ok(size(a2.body) > size(a1), 'файл — з другої папки (вдвічі довший)');
   assert.ok((await olena.get('/audio')).body.items.some((a) => a.id === a1.id), 'додана раніше пісня лишається в «Моїй музиці»');
-  await admin.del(`/admin/library/${second.id}`);
+  await owner.del(`/device/library/${second.id}`);
 });
 
 test('«Додати до моїх відео»: компактне H.264 у 4:4:4 перекодовується, а не копіюється як є', { skip: noFfmpeg }, async () => {
@@ -522,7 +522,7 @@ test('«Додати до моїх відео»: компактне H.264 у 4:4
   assert.equal(done.status, 'ready');
   const pix = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', srv.mediaPath(done.url)], { encoding: 'utf8' }).stdout.trim();
   assert.equal(pix, 'yuv420p', 'формат, який відтворює будь-який пристрій');
-  await admin.del(`/admin/library/${dir.id}`);
+  await owner.del(`/device/library/${dir.id}`);
 });
 
 test('диск відключили: зрозуміла помилка, а не падіння', async () => {
@@ -532,12 +532,12 @@ test('диск відключили: зрозуміла помилка, а не 
     const r = await olena.get(`/library/${gone.id}/browse`);
     assert.equal(r.status, 503);
     assert.match(r.body.error, /недоступний/);
-    const list = await admin.get('/admin/library');
+    const list = await owner.get('/device/library');
     assert.match(list.body.items.find((f) => f.id === gone.id).error, /не знайдено/);
   } finally {
     fs.renameSync(path.join(nas, 'Музика/Збірка-відключено'), path.join(nas, 'Музика/Збірка'));
   }
-  assert.equal((await admin.del(`/admin/library/${gone.id}`)).status, 200);
+  assert.equal((await owner.del(`/device/library/${gone.id}`)).status, 200);
   assert.equal((await olena.get(`/library/${gone.id}/browse`)).status, 404);
 });
 
@@ -566,7 +566,7 @@ function id3v1({ title, artist, album }) {
 const tracks = (query) => olena.get('/library/tracks', query).then((r) => r.body);
 const names = (list) => list.items.map((t) => [t.artist, t.title]);
 const rescan = async () => {
-  assert.equal((await admin.post('/admin/library/rescan')).status, 200);
+  assert.equal((await owner.post('/device/library/rescan')).status, 200);
   await srv.idle();
 };
 
@@ -637,13 +637,13 @@ test('список оновлюється: нові й зниклі файли; 
   const extra = (await addFolder('Збірка окремо', 'Музика/Збірка', 'audio')).body;
   await srv.idle();
   assert.equal((await tracks()).total, before + 1, 'нова папка — у списку за мить');
-  const adm = (await admin.get('/admin/library')).body;
+  const adm = (await owner.get('/device/library')).body;
   assert.equal(adm.music.tracks, before + 1);
   assert.equal(adm.items.find((f) => f.id === extra.id).tracks, 1);
   assert.equal(adm.items.find((f) => f.id === films.id).tracks, undefined, 'у відео лічильника треків немає');
-  await admin.del(`/admin/library/${extra.id}`);
+  await owner.del(`/device/library/${extra.id}`);
   assert.equal((await tracks()).total, before);
-  assert.equal((await olena.post('/admin/library/rescan')).status, 403);
+  assert.equal((await olena.post('/device/library/rescan')).status, 403);
 });
 
 test('перегляд папки з музикою: розмір і дату пісень бере зі списку сканера, а не питає диск про кожну; нових файлів — з диска', async () => {
@@ -789,6 +789,6 @@ test('фото з диска: лише знімки; мініатюри (пов�
   assert.match((await olena.post('/offline/options', { folder: photos.id, path: 'Боком.jpg' })).body.error, /офлайн не зберігаються/);
   // у папці з фото відео не видно, і навпаки
   assert.ok(!(await olena.get(`/library/${films.id}/browse`)).body.files.some((f) => f.ext === 'jpg'));
-  assert.equal((await admin.get('/admin/library')).body.items.find((f) => f.id === photos.id).error, '');
-  assert.equal((await admin.del(`/admin/library/${photos.id}`)).status, 200);
+  assert.equal((await owner.get('/device/library')).body.items.find((f) => f.id === photos.id).error, '');
+  assert.equal((await owner.del(`/device/library/${photos.id}`)).status, 200);
 });

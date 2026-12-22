@@ -75,10 +75,11 @@ function enqueue(g, m, data) {
     JSON.stringify({ group: g.gid, token: m.token, ...data }));
 }
 
-function changed(id, removed = []) {
+function changed(id, { removed = [], author } = {}) {
   for (const m of members(id)) {
     if (m.is_remote) continue;
-    emit(m.user_id, 'group_changed', { id });
+    const incoming = author && m.state === 'active' && m.token !== author;
+    emit(m.user_id, 'group_changed', incoming ? { id, incoming: true } : { id });
     pushCounters(m.user_id);
   }
   for (const uid of removed) {
@@ -180,7 +181,7 @@ export function membership(id, uid, action, token) {
     if (action === 'join') join(g, m);
     else remove(g, target, action === 'remove');
   });
-  changed(id, action !== 'join' && !target.is_remote ? [target.user_id] : []);
+  changed(id, { removed: action !== 'join' && !target.is_remote ? [target.user_id] : [] });
 }
 
 export function closeGroup(id, uid) {
@@ -196,13 +197,13 @@ export function closeGroup(id, uid) {
     q.run("UPDATE chat_members SET state = 'left' WHERE chat_id = ?", id);
     q.run('DELETE FROM chat_lines WHERE chat_id = ?', id);
   });
-  changed(id, all.filter((m) => !m.is_remote).map((m) => m.user_id));
+  changed(id, { removed: all.filter((m) => !m.is_remote).map((m) => m.user_id) });
 }
 
 function insertLine(g, line, version) {
-  q.run(`INSERT INTO chat_lines(chat_id,author,name,nonce,body,created_at,version) VALUES (?,?,?,?,?,?,?)
+  return q.run(`INSERT INTO chat_lines(chat_id,author,name,nonce,body,created_at,version) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(chat_id,author,nonce) DO UPDATE SET version = excluded.version, created_at = excluded.created_at
-    WHERE chat_lines.version IS NULL`, g.id, line.author, line.name, line.nonce, line.text, line.at, version);
+    WHERE chat_lines.version IS NULL`, g.id, line.author, line.name, line.nonce, line.text, line.at, version).changes;
 }
 
 function write(g, m, text, nonce) {
@@ -224,7 +225,7 @@ export function sendGroup(id, uid, body) {
   const text = str(body, 4000);
   if (!text) fail(400, tr('Напишіть повідомлення'));
   tx(() => write(group, member, text, randomId()));
-  changed(id);
+  changed(id, { author: member.token });
 }
 
 export function readGroup(id, uid, through) {
@@ -250,7 +251,7 @@ export function receiveGroup(uid, sender, dev, d) {
       if (q.get('SELECT 1 FROM chat_lines WHERE chat_id = ? AND author = ? AND nonce = ?', g.id, m.token, d.nonce)) return;
       tx(() => write(g, m, str(d.text, 4000), d.nonce));
     } else return;
-    changed(g.id);
+    changed(g.id, { author: d.kind === 'send' ? m.token : undefined });
     return;
   }
 
@@ -272,7 +273,7 @@ export function receiveGroup(uid, sender, dev, d) {
         VALUES (?,?,?,?,?)`, id, uid, d.token, invited ? 'invited' : 'left', d.version);
       return id;
     });
-    changed(id, invited ? [] : [uid]);
+    changed(id, { removed: invited ? [] : [uid] });
     return;
   }
   if (!g || d.kind !== 'update') return;
@@ -287,13 +288,13 @@ export function receiveGroup(uid, sender, dev, d) {
       !Number.isSafeInteger(d.line.at) || d.line.at <= 0 ||
       q.get('SELECT 1 FROM chat_lines WHERE chat_id = ? AND version = ?', g.id, d.version))) return;
   if (!d.line && d.version <= g.version) return;
-  tx(() => {
+  const written = tx(() => {
     if (d.version > g.version) {
       q.run('UPDATE chat_groups SET version = ?, roster = ?, updated_at = ? WHERE id = ?', d.version, JSON.stringify(roster), now(), g.id);
       q.run("UPDATE chat_members SET state = 'active' WHERE chat_id = ?", g.id);
     }
-    if (d.line) insertLine(g, { author: author.token, name: author.name, nonce: d.line.nonce,
+    if (d.line) return insertLine(g, { author: author.token, name: author.name, nonce: d.line.nonce,
       text: str(d.line.text, 4000), at: Math.min(d.line.at, now()) }, d.version);
   });
-  changed(g.id);
+  changed(g.id, { author: written ? author.token : undefined });
 }

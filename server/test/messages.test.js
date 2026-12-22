@@ -44,6 +44,18 @@ test('відкрити розмову — прочитано; mark_read=0 не �
   assert.ok(mine.body.items.every((m) => m.is_read), 'Олена бачить, що прочитано');
 });
 
+test('відкладене прочитання не зачіпає повідомлення, які надійшли пізніше', async () => {
+  const path = `/messages/${olena.user.id}/read`;
+  const first = (await send(olena, taras, { text: 'Відкрите' })).body;
+  await send(olena, taras, { text: 'Нове' });
+  assert.equal((await taras.post(path, { through: 0 })).status, 400);
+  assert.equal((await taras.post(path, { through: first.id })).body.marked, 1);
+  assert.equal((await taras.get('/counters')).body.messages, 1);
+  const history = await olena.get(`/messages/${taras.user.id}?mark_read=0`);
+  assert.deepEqual(history.body.items.slice(-2).map((m) => m.is_read), [true, false]);
+  assert.equal((await taras.post(path)).body.marked, 1);
+});
+
 test('порожнє повідомлення, неіснуючий отримувач, неіснуюче відео', async () => {
   assert.equal((await send(olena, taras, { text: '   ' })).status, 400);
   assert.equal((await olena.post('/messages/99999', { text: 'x' })).status, 404);

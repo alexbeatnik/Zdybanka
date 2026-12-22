@@ -45,7 +45,7 @@ server.listen(config.port, config.host, () => {
       if (a.family === 'IPv4' && !a.internal) console.log(tr`    http://${a.address}:${config.port}   ← для інших пристроїв у мережі`);
     }
   }
-  if (!users) console.log(tr('\n  Користувачів ще немає — перший зареєстрований стане власником пристрою (адміністратором).'));
+  if (!users) console.log(tr('\n  Користувачів ще немає — хто зареєструється, стане власником пристрою.'));
   console.log('');
   // запущено із застосунку для комп’ютера (desktop/): сказати йому, що сервер готовий
   process.parentPort?.postMessage({ type: 'ready', port: server.address().port });

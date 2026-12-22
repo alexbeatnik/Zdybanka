@@ -18,26 +18,29 @@ test('server-info до першої реєстрації: реєстрація �
   assert.ok(r.body.limits.photo_mb > 0);
 });
 
-test('перший зареєстрований стає адміністратором, наступні — ні', async () => {
-  const admin = await srv.register('oleksii', 'Олексій', 'Поляков');
-  assert.equal(admin.user.is_admin, true);
-  assert.equal(admin.user.name, 'Олексій Поляков');
-  const olena = await srv.register('olena', 'Олена', 'Коваль');
-  assert.equal(olena.user.is_admin, false);
-  const info = await srv.anon.get('/server-info');
-  assert.equal(info.body.has_users, true);
-});
-
-test('реєстрація перевіряє логін, пароль, ім’я й зайнятість логіна', async () => {
+test('реєстрація перевіряє логін, пароль та ім’я', async () => {
   const reg = (body) => srv.anon.post('/auth/register', { login: 'taras', password: 'secret123', first_name: 'Тарас', ...body });
   assert.equal((await reg({ login: 'ab' })).status, 400, 'логін закороткий');
   assert.equal((await reg({ login: 'з пробілом' })).status, 400, 'пробіл у логіні');
   assert.equal((await reg({ password: '12345' })).status, 400, 'пароль закороткий');
   assert.equal((await reg({ first_name: '   ' })).status, 400, 'порожнє ім’я');
-  const dup = await reg({ login: 'olena' });
-  assert.equal(dup.status, 409);
-  assert.match(dup.body.error, /зайнятий/);
-  assert.equal((await reg({ login: 'тарас_1' })).status, 201, 'кириличний логін дозволено');
+});
+
+test('хто зареєструвався — власник пристрою; дату народження вказувати не обов’язково', async () => {
+  const owner = await srv.register('oleksii', 'Олексій', 'Поляков');
+  assert.equal(owner.user.is_owner, true);
+  assert.equal(owner.user.name, 'Олексій Поляков');
+  const olena = await srv.register('olena', 'Олена', 'Коваль');
+  assert.equal(olena.user.is_owner, false);
+  const info = await srv.anon.get('/server-info');
+  assert.equal(info.body.has_users, true);
+  assert.equal(info.body.registration_open, false, 'один пристрій — одна людина');
+  const me = async () => (await owner.get(`/users/${owner.user.id}`)).body;
+  assert.equal((await me()).birthday, '');
+  assert.equal((await owner.patch('/me', { birthday: '1990-04-12' })).status, 200);
+  assert.equal((await me()).birthday, '1990-04-12');
+  assert.equal((await owner.patch('/me', { birthday: '' })).status, 200, 'дату можна й прибрати');
+  assert.equal((await me()).birthday, '');
 });
 
 test('вхід: правильний пароль дає токен, неправильний — 401 українською', async () => {

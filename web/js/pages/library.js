@@ -28,7 +28,7 @@ export async function diskFolders(kind) {
   if (!folderCache || Date.now() - folderCache.at > 60000) folderCache = { at: Date.now(), items: (await get('/library')).items };
   return folderCache.items.filter((f) => f.kind === kind);
 }
-/** Після змін в адмінці. */
+/** Після змін у налаштуваннях. */
 export const forgetDiskFolders = () => { folderCache = null; };
 
 // фото — у розділі «Фото», а він починається альбомами людини: #/albums/<її номер>
@@ -231,7 +231,7 @@ export async function diskView(kind, query) {
   const folders = await diskFolders(kind);
   const what = { video: tr('відео'), audio: tr('музикою'), photo: tr('фото') }[kind];
   if (!folders.length) {
-    return html`<div class="empty empty_big">${icon('server', 44)}<b>Папок з диска ще немає</b>Адміністратор може додати папку з ${what} в налаштуваннях, на вкладці «Адміністрування».</div>`;
+    return html`<div class="empty empty_big">${icon('server', 44)}<b>Папок з диска ще немає</b>Додайте папку з ${what} в налаштуваннях, на вкладці «Цей пристрій».</div>`;
   }
   if (kind === 'audio' && query.view !== 'folders' && !query.f && !query.path) return trackList(query);
   const folder = folders.find((f) => f.id === Number(query.f)) || (folders.length === 1 ? folders[0] : null);
@@ -673,6 +673,9 @@ export async function diskVideoPage(ctx) {
     bindVideoPlayer(ctx, v, { cinema: continuation?.cinema, next });
     if (seeked) return;
     seeked = true;
+    // звідки продовжили, видно перші пів хвилини перегляду, а не весь фільм
+    const note = $('.disk_resume', ctx.el);
+    v.addEventListener('playing', () => setTimeout(() => note?.remove(), 30_000), { once: true });
     const seek = () => {
       if (v.currentTime < 1) v.currentTime = resumeAt;
     };

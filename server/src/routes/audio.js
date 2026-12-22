@@ -127,7 +127,7 @@ r.delete('/audio/:id/add', async (req, res) => {
 
 function editableAudio(req) {
   const a = loadAudio(req.params.id);
-  if (a.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Редагувати може лише той, хто завантажив'));
+  if (a.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Редагувати може лише той, хто завантажив'));
   if (isRemoteUser(a.owner_id)) fail(403, tr('Це трек друга з іншого пристрою — змінити його може лише він'));
   return a;
 }
@@ -168,10 +168,10 @@ r.patch('/audio/:id', async (req, res) => {
   res.json(serAudio(fresh, !!q.get('SELECT 1 FROM user_audios WHERE user_id = ? AND audio_id = ?', req.user.id, a.id)));
 });
 
-/** Повністю видалити файл з сервера (той, хто завантажив, або адмін). */
+/** Повністю видалити файл з сервера (той, хто завантажив, або власник пристрою). */
 r.delete('/audio/:id', async (req, res) => {
   const a = loadAudio(req.params.id);
-  if (a.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Видалити файл може лише той, хто його завантажив'));
+  if (a.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Видалити файл може лише той, хто його завантажив'));
   tx(() => deleteAudio(a));
   await mediaDeleted('audio', a);
   res.json({ ok: true });

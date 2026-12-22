@@ -28,10 +28,10 @@ function loadVideo(id, viewer) {
   return v;
 }
 
-/** Змінювати відео може власник (зокрема те, що він завантажив на іншому своєму пристрої) чи адмін —
+/** Змінювати відео може власник (зокрема те, що він завантажив на іншому своєму пристрої) чи власник цього пристрою —
  * але не відео друга з іншого вузла: правка лишилася б лише тут. */
 function canEdit(v, user) {
-  return v.owner_id === user.id || (!!user.is_admin && !isRemoteUser(v.owner_id));
+  return v.owner_id === user.id || (!!user.is_owner && !isRemoteUser(v.owner_id));
 }
 const noEdit = (v) => (isRemoteUser(v.owner_id) ? tr('Це відео друга з іншого пристрою — змінити його може лише він') : tr('Немає прав'));
 
@@ -258,7 +258,7 @@ r.get('/videos/:id', (req, res) => {
     ...likeInfo('video', v.id, req.user.id),
     owner: brief(getUser(v.owner_id)),
     can_edit: canEdit(v, req.user),
-    can_delete: v.owner_id === req.user.id || !!req.user.is_admin,
+    can_delete: v.owner_id === req.user.id || !!req.user.is_owner,
     comments: listComments('video', v.id, req.user, [v.owner_id]),
     more,
     progress: fresh.status === 'importing' ? importProgress(v.id) : undefined, // відео з диска: скільки копії вже готово
@@ -301,7 +301,7 @@ r.post('/videos/:id/thumb', photoUpload('thumb', 'thumbs'), async (req, res) => 
 
 r.delete('/videos/:id', async (req, res) => {
   const v = loadVideo(req.params.id);
-  if (v.owner_id !== req.user.id && !req.user.is_admin) fail(403, tr('Немає прав'));
+  if (v.owner_id !== req.user.id && !req.user.is_owner) fail(403, tr('Немає прав'));
   tx(() => deleteVideo(v));
   forgetViews(v.id);
   await mediaDeleted('video', v);
